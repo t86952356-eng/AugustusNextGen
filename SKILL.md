@@ -17,7 +17,7 @@
 | Minecraft version | **1.21.11** (the last obfuscated Minecraft version; Java 21) |
 | Project type | **Fabric client mod** — loaded from `mods/` by Fabric Loader; it is *not* a launcher "version" pair like Augustus (no `OpenAugustus.json`; metadata lives in `fabric.mod.json` inside the jar) |
 | Origin | Logic extracted from **Augustus 1.8.9** (`github.com/t86952356-eng/Augustus`) — same features and behavior, rewritten for modern Minecraft/Fabric APIs |
-| Target environment | Desktop Fabric first; intended to also run in Fold Craft Launcher (FCL) on Android (same workflow as Augustus) — device behavior unverified so far |
+| Target environment | **Fold Craft Launcher (FCL) on Android** (user-confirmed, same workflow as Augustus) — test results come from the device |
 | Build system | Gradle **9.9.4** wrapper + Fabric Loom (`net.fabricmc.fabric-loom-remap`); Gradle runs on JDK 25, code compiles with `--release 21` |
 | Mappings | **Official Mojang mappings** (`loom.officialMojangMappings()`) — chosen because Yarn ends at 1.21.11 and Mojang names are much closer to Augustus's deobfuscated 1.8.9 source than Yarn names |
 | Release deliverables | mod jar, `CHANGELOG.md` (English), source zip — published automatically by CI on every `v*` tag |
@@ -178,8 +178,8 @@ its own `SKILL.md` documents the 1.8.9 systems).
 | Phase | Scope | Status |
 | --- | --- | --- |
 | 1 | Fabric mod skeleton for 1.21.11 (this file, cloud build, release pipeline) | **DONE** (v0.1.0) |
-| 2 | **NewGUI as the main menu** of the client, opened with **RShift** | pending |
-| 3 | Core building blocks extracted from Augustus: **Rotation**, **PlaceBlock**, **Clicker**, **Switch**, and the remaining shared values/utilities they depend on | pending |
+| 2 | **NewGUI as the main menu** of the client, opened with **RShift** — ported **as-is**: experimental, no visual polish; a new modern theme system comes later (user decision) | in progress |
+| 3 | Core building blocks extracted from Augustus: **Rotation**, **PlaceBlock**, **Clicker**, **Switch**, plus **ALL** utility packages — **MoveUtil, TargetUtil, InventoryUtil and the rest, ported in full** (user decision: no utility may be left out, they are essential) | pending |
 | 4 | **Scaffold module — complete** (all its settings) for an end-to-end test of the result | pending |
 
 Notes for extraction tasks:
@@ -193,6 +193,10 @@ Notes for extraction tasks:
 - Keep new setting names identical to Augustus so users feel at home.
 - Ask the user an important question only when it truly blocks the work, and
   gather questions into a single paragraph (user instruction).
+- **Decisions recorded (2026-12-24)**: test environment = FCL Android;
+  NewGUI is ported as-is (experimental, no polish — a new modern theme system
+  will replace the current palettes later); every utility package of Augustus
+  gets ported (MoveUtil, TargetUtil, InventoryUtil, ...).
 
 ---
 
