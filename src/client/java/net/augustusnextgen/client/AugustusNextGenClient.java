@@ -1,23 +1,67 @@
 package net.augustusnextgen.client;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.augustusnextgen.AugustusNextGen;
+import net.augustusnextgen.ClientManagers;
+import net.augustusnextgen.font.ClientFonts;
+import net.augustusnextgen.modules.render.NewGUI;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.resources.Identifier;
+import org.lwjgl.glfw.GLFW;
 
 /**
- * Client entrypoint. This is where the extracted Augustus systems will be
- * wired in:
+ * Client entrypoint.
  *
- * <ul>
- *   <li>NewGUI — the main menu of the client, opened with RShift;</li>
- *   <li>core systems extracted from Augustus 1.8.9: Rotation, PlaceBlock,
- *       Clicker, Switch, ...;</li>
- *   <li>the full Scaffold module with its settings.</li>
- * </ul>
+ * Phase 2 wiring: the NewGUI module (main menu, opened with RShift) and
+ * per-tick dispatch to enabled modules (Module.onTick). Rotation / place /
+ * clicker / switch systems and Scaffold arrive in the next phases.
  */
 public class AugustusNextGenClient implements ClientModInitializer {
 
-	@Override
-	public void onInitializeClient() {
-		AugustusNextGen.LOGGER.info("{} client initializing", AugustusNextGen.NAME);
-	}
+   /** Key that opens the NewGUI main menu (same key Augustus used). */
+   public static KeyMapping newGuiKey;
+
+   @Override
+   public void onInitializeClient() {
+      AugustusNextGen.LOGGER.info("{} client initializing", AugustusNextGen.NAME);
+
+      // custom fonts (productsans/consolas definition files)
+      ClientFonts.init();
+
+      // module registry (NewGUI, ...)
+      ClientManagers.init();
+
+      // RShift opens the NewGUI (1.21.11 key categories are registered ids)
+      KeyMapping.Category category = KeyMapping.Category.register(
+         Identifier.fromNamespaceAndPath(AugustusNextGen.MOD_ID, "main")
+      );
+      newGuiKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+         "key.augustusnextgen.newgui",
+         InputConstants.Type.KEYSYM,
+         GLFW.GLFW_KEY_RIGHT_SHIFT,
+         category
+      ));
+
+      ClientTickEvents.END_CLIENT_TICK.register(client -> {
+         if (newGuiKey.consumeClick()) {
+            net.augustusnextgen.modules.Module module = findNewGui();
+            if (module != null) {
+               module.toggle();
+            }
+         }
+         ClientManagers.moduleManager.onTick();
+      });
+   }
+
+   private static net.augustusnextgen.modules.Module findNewGui() {
+      for (Object object : ClientManagers.moduleManager.getModules()) {
+         if (object instanceof NewGUI) {
+            return (NewGUI)object;
+         }
+      }
+      return null;
+   }
 }
