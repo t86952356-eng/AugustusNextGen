@@ -1,0 +1,29 @@
+{
+	"schemaVersion": 1,
+	"id": "augustusnextgen",
+	"version": "${version}",
+	"name": "AugustusNextGen",
+	"description": "The Augustus client reborn: a Fabric client mod for Minecraft 1.21.11 (NewGUI, Rotation, Scaffold and more).",
+	"authors": [
+		"t86952356-eng"
+	],
+	"contact": {
+		"sources": "https://github.com/t86952356-eng/AugustusNextGen"
+	},
+	"license": "All Rights Reserved",
+	"environment": "client",
+	"entrypoints": {
+		"main": [
+			"net.augustusnextgen.AugustusNextGen"
+		],
+		"client": [
+			"net.augustusnextgen.client.AugustusNextGenClient"
+		]
+	},
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~1.21.11",
+		"java": ">=21",
+		"fabric-api": "*"
+	}
+}
