@@ -1,5 +1,36 @@
 # AugustusNextGen — Release Changelog
 
+## v0.2.0 — Phase 2: NewGUI main menu (RShift)
+
+- **NewGUI ported from Augustus (as-is, experimental)**: all 22 files of the
+  Rise-style click menu (`clickgui/newgui`) now run on Minecraft 1.21.11 —
+  panel layout, categories, search, theme presets, module rows and every
+  value component (boolean, number, range, color picker, mode, multi-mode,
+  text, keybind).
+- **Opened with RShift** (Fabric KeyMapping, category registered under the
+  mod id); closing the screen toggles the module off on the next tick.
+- **Lean module framework**: `Module` / `ModuleManager` / `Categorys` /
+  `ClientManagers` (toggle state + listeners + tick dispatch) and the lean
+  settings core (`Setting`, `SettingGroup`, all value types) with the exact
+  API surface the menu uses.
+- **Custom fonts**: Product Sans / Consolas TTFs shipped as vanilla font
+  definition files (`assets/augustusnextgen/font/*.json`, type `ttf`),
+  rendered through a `Font` wrapper with the original size switching (13-32).
+- **New render layer**: `RenderUtil` submits rounded rects, outlines and
+  gradients through the vanilla `GuiRenderState` pipeline (quad geometry,
+  pose snapshots, scissor integration) — no fixed-function GL, GL4ES safe.
+- **Input bridge**: the components keep the legacy LWJGL2 key codes they
+  were written for; `NewGuiScreen` translates GLFW events (key/char/mouse)
+  into that space, and the wheel is fed through `MouseWheelTracker`.
+- **Verified**: local full build green (JDK 25), GitHub Actions build green
+  on `main` and on the tag; release assets: `AugustusNextGen-0.2.0.jar`,
+  source zip, this changelog.
+- **Not yet tested in game**: needs an FCL (Android) trial — fonts, screen
+  input and the RShift toggle are the areas to check first.
+- **Next**: Phase 3 — core systems (Rotation, place-block, clicker, switch,
+  TargetUtil/MoveUtil and every other utility package), Phase 4 — full
+  Scaffold.
+
 ## v0.1.0 — Fabric mod skeleton (Minecraft 1.21.11)
 
 - **New project**: AugustusNextGen — the Augustus client reborn as a Fabric
