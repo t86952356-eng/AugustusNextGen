@@ -138,10 +138,25 @@ Hard facts to remember:
 - **Workspace discipline** (carried over from Augustus): do not clone full
   repos into the workspace — use sparse/shallow clones (e.g. only `src/`);
   pull anything else lazily via the GitHub API.
-- **Local compile checks**: a plain `javac` without the dependency classpath
-  produces thousands of "package does not exist" errors — treat the cloud
-  build as the only real gate (lesson from Augustus). Never publish locally
-  built jars.
+- **Local build (verified working, Phase 2)**: local Gradle works and is the
+  fast inner loop; the cloud build stays the release gate. Recipe:
+  - JDK 25 required by Loom (the sandbox default is JDK 21) — installed at
+    `/home/user/.cache/jdks/jdk-25.0.5.1+2` (Temurin tarball from the
+    Adoptium API).
+  - Keep caches out of the workspace snapshot:
+    `export JAVA_HOME=/home/user/.cache/jdks/jdk-25.0.5.1+2
+     GRADLE_USER_HOME=/home/user/.cache/gradle-home` and pass
+    `--project-cache-dir /home/user/.cache/gradle-project`.
+  - `./gradlew compileJava` compiles **src/main only**; the ported code lives
+    in `src/client` — the real check task is **`compileClientJava`**, full
+    jar assembly is **`./gradlew build`** (both green for v0.2.0).
+  - First run downloads/remaps Minecraft (~17 min); warm runs are ~30-60s.
+  - Only ONE Gradle at a time: if a run dies on a cache lock, kill every
+    gradle process (`pkill -9 -f "gradle[w]"` — the bracket keeps the shell
+    from matching itself) and delete `caches/fabric-loom/*.lock`.
+  - `chmod +x gradlew` after cloning (the mode bit is not always preserved).
+- Never publish locally built jars — the GitHub Actions artifact is the
+  distributable (carried over from Augustus).
 
 ---
 
@@ -159,10 +174,20 @@ AugustusNextGen/
 ├── README.md
 └── src/
     ├── main/java/net/augustusnextgen/
-    │   └── AugustusNextGen.java          # ModInitializer
-    ├── main/resources/fabric.mod.json    # id, entrypoints, depends
-    └── client/java/net/augustusnextgen/client/
-        └── AugustusNextGenClient.java    # ClientModInitializer — systems get wired here
+    │   └── AugustusNextGen.java          # ModInitializer + NAME/VERSION/CLIENT_COLOR
+    ├── main/resources/
+    │   ├── fabric.mod.json               # id, entrypoints, depends
+    │   ├── assets/augustusnextgen/font/  # productsans/consolas .ttf + .json (type ttf)
+    │   └── assets/augustusnextgen/lang/  # keybind translations
+    └── client/java/net/augustusnextgen/
+        ├── client/AugustusNextGenClient.java  # ClientModInitializer: fonts, modules, RShift, tick
+        ├── ClientManagers.java                # static moduleManager + init()
+        ├── clickgui/newgui/                   # the ported NewGUI (22 files)
+        ├── font/                             # ClientFonts + CustomFontUtil/DynamicFontUtil
+        ├── modules/                          # lean Module/ModuleManager/Categorys + NewGUI
+        ├── render/RenderUtil.java            # GuiRenderState quad submission
+        ├── settings/                         # lean Setting core + all value types
+        └── utils/                            # MouseWheelTracker, KeyboardInputUtil
 ```
 
 ---
@@ -178,7 +203,7 @@ its own `SKILL.md` documents the 1.8.9 systems).
 | Phase | Scope | Status |
 | --- | --- | --- |
 | 1 | Fabric mod skeleton for 1.21.11 (this file, cloud build, release pipeline) | **DONE** (v0.1.0) |
-| 2 | **NewGUI as the main menu** of the client, opened with **RShift** — ported **as-is**: experimental, no visual polish; a new modern theme system comes later (user decision) | in progress |
+| 2 | **NewGUI as the main menu** of the client, opened with **RShift** — ported **as-is**: experimental, no visual polish; a new modern theme system comes later (user decision) | **DONE (v0.2.0)** — cloud green; FCL device test pending |
 | 3 | Core building blocks extracted from Augustus: **Rotation**, **PlaceBlock**, **Clicker**, **Switch**, plus **ALL** utility packages — **MoveUtil, TargetUtil, InventoryUtil and the rest, ported in full** (user decision: no utility may be left out, they are essential) | pending |
 | 4 | **Scaffold module — complete** (all its settings) for an end-to-end test of the result | pending |
 
@@ -218,3 +243,74 @@ Notes for extraction tasks:
 - `softprops/action-gh-release` publishes with the name
   `AugustusNextGen <tag>` from the workflow itself — no post-publish PATCH
   needed (unlike the Augustus repo, where the title was fixed afterwards).
+- **v0.2.0 pipeline verified (2026-12-24)**: push `ab0d7ec` → run
+  `51647983090` success (first try); tag `v0.2.0` → release run success.
+  First release attempt shipped the jar named `-0.1.0` because
+  `gradle.properties` still said `version=0.1.0` — fixed (`version=0.2.0`,
+  commit `b43e289`), the bad release/tag were deleted via API and re-cut →
+  Release **`496503846`** with `AugustusNextGen-0.2.0.jar` (340,272 B),
+  source zip, CHANGELOG. **Bump `version=` in gradle.properties with every
+  release tag.** Replacement of a release asset: delete with
+  `DELETE .../releases/assets/<id>` then upload to
+  `https://uploads.github.com/repos/.../releases/<id>/assets?name=...`
+  (api.github.com returns 404 for uploads).
+- **1.21.11 client API map (Mojang mappings, verified by javap against the
+  loom-remapped jars in `GRADLE_USER_HOME/caches/fabric-loom`)** — needed by
+  every remaining extraction phase:
+  - GUI draw class is **`GuiGraphics`** (not DrawContext);
+    `pose()` returns **`org.joml.Matrix3x2fStack`** — use
+    `pushMatrix()/popMatrix()`, `translate(float,float)`, `scale(float,float)`
+    (NO z argument, NO pushPose). JOML fields are `m00,m01,m10,m11,m20,m21`;
+    transform points with `transformPosition(Vector2f)`.
+  - `Screen`: `init()` (protected), `removed()`, `tick()`,
+    `isPauseScreen()`, `render(GuiGraphics,int,int,float)`,
+    `renderBackground(...)` (override empty to keep the world visible),
+    `keyPressed(KeyEvent)` (`event.key()` = GLFW code),
+    `charTyped(CharacterEvent)` (`event.codepoint()`),
+    `mouseClicked(MouseButtonEvent, boolean)` (`event.x()/y()/button()`),
+    `mouseReleased(MouseButtonEvent)`,
+    `mouseScrolled(double x, double y, double dx, double dy)` (dy: +1 per
+    notch up), fields `minecraft` / `width` / `height` (replaces
+    ScaledResolution). `setScreen(null)` closes.
+  - No `FontManager` accessor on Minecraft: custom fonts =
+    font JSON (`assets/<ns>/font/<name>.json`, provider `"type":"ttf"`,
+    fields file/shift/size/oversample; `"type":"reference"` to
+    `minecraft:include/space` for spacing) + reflect the private
+    `Minecraft.fontManager` field → `createFont()` → draw strings styled with
+    `Style.EMPTY.withFont(new FontDescription.Resource(id))` via the
+    `drawString(Font, Component, ...)` overload; width via
+    `Font.width(FormattedText)`.
+  - Custom geometry (rounded rects etc.): implement
+    `GuiElementRenderState` (`buildVertices` with
+    `vc.addVertexWith2DPose(poseSnapshot, x, y).setColor(argb)`,
+    `pipeline()` = `RenderPipelines.GUI`, `textureSetup()` =
+    `TextureSetup.noTexture()`, **non-null `bounds()` ScreenRectangle(x,y,w,h)`,
+    `scissorArea()` = reflect `GuiGraphics.scissorStack.peek()`) and submit
+    via the private `GuiGraphics.guiRenderState` field →
+    `submitGuiElement(...)`. GuiRenderer draws elements as **QUADS** — emit
+    quads (degenerate-duplicate the 4th vertex for triangles).
+    See `render/RenderUtil.java`.
+  - Scissor: `GuiGraphics.enableScissor(int,int,int,int)` /
+    `disableScissor()` push/pop the stack (replaces GL_SCISSOR); submitted
+    elements inherit it through `scissorArea()`.
+  - Key binds: `new KeyMapping(name, InputConstants.Type.KEYSYM, glfwKey,
+    category)` where `category = KeyMapping.Category.register(Identifier...)`;
+    register with Fabric `KeyBindingHelper` + `consumeClick()` on
+    `ClientTickEvents.END_CLIENT_TICK`. Clipboard:
+    `Minecraft.getInstance().keyboardHandler.setClipboard(String)`.
+  - `Identifier.fromNamespaceAndPath(ns, path)` (there is **no** `of(...)`).
+  - Components in `clickgui/newgui` keep **legacy LWJGL2 key codes**
+    (ESC=1, BACKSPACE=14, ENTER=28, arrows=199-211): translate with
+    `KeyboardInputUtil.glfwToLegacy(...)` at the screen boundary; display
+    names via `getKeyDisplayName`.
+  - `MouseWheelTracker` is fed from `mouseScrolled` (notch = ±120, the
+    LWJGL unit the original code expected); `endFrame()` resets it.
+- **Stripping vs rewriting (Phase 2 lesson)**: the Augustus settings files
+  are half classic-ClickGui rendering (GlStateManager, slider components,
+  config gson). The NewGUI only needs the value-level API — rewriting the
+  settings lean with the exact API surface (`getMinValue/getMaxValue/
+  getDecimalPlaces`, `getSelectedValue/getOptions/getSelectedIndex`,
+  `getSubModes/getEnabledStates`, `getRed.../setPrimaryColor`, ...) was
+  faster and safer than deleting methods one by one. ColorSetting rainbow /
+  fade logic, ModeSetting custom-mode file subsystem and config
+  (de)serialization are deferred until a module needs them.
