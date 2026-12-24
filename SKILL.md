@@ -204,3 +204,13 @@ Notes for extraction tasks:
   new builds often.
 - The example-mod workflow builds with **JDK 25** while compiling with
   `options.release = 21` — that combination is official and correct.
+- **v0.1.0 pipeline verified (2026-12-24)**: push to `main` triggered run
+  `51626110695` (success, first try); tag `v0.1.0` triggered release run
+  `51626385406` (success) → Release `AugustusNextGen v0.1.0` with
+  `AugustusNextGen-0.1.0.jar`, `CHANGELOG.md`,
+  `AugustusNextGen-source-v0.1.0.zip`. Note: a `workflow_dispatch` fired
+  immediately after the very first push returned **404** — the workflow file
+  takes a few seconds to register on a brand-new repo; the push trigger works.
+- `softprops/action-gh-release` publishes with the name
+  `AugustusNextGen <tag>` from the workflow itself — no post-publish PATCH
+  needed (unlike the Augustus repo, where the title was fixed afterwards).
