@@ -1,29 +1,23 @@
 package net.augustusnextgen.font;
 
+import net.augustusnextgen.render.RenderUtil;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.network.chat.FontDescription;
-import net.minecraft.network.chat.Style;
-import net.minecraft.util.FormattedCharSequence;
-import net.augustusnextgen.render.RenderUtil;
 
 /**
- * API-compatible replacement for Augustus' awt-based CustomFontUtil.
+ * Small compatibility wrapper around Minecraft's built-in font.
  *
- * The original rasterized a Java AWT font to a GL texture; here we draw
- * through vanilla's font pipeline (productsans/consolas TTFs shipped as
- * font definition files). Sizes map onto the 16px em base with a pose
- * scale, matching the old per-size font objects (13..32).
- *
- * Text is drawn at the current GuiGraphics pose, so callers get the same
- * double-precision x/y behavior as before (translate then draw at 0,0).
+ * Augustus' original AWT font renderer is not available on the modern client.
+ * The NewGUI keeps its size-based API, but all glyphs now come from
+ * {@link Minecraft#font}; no TTF files, font JSON, or private FontManager
+ * reflection are needed. The requested size is preserved by scaling the
+ * vanilla font around its normal line height.
  */
 public class CustomFontUtil {
 
-   private static final FontDescription PRODUCT_SANS = new FontDescription.Resource(ClientFonts.PRODUCT_SANS_ID);
-   private static final FontDescription CONSOLAS = new FontDescription.Resource(ClientFonts.CONSOLAS_ID);
+   /** Vanilla's default font line height in GUI units. */
+   protected static final float VANILLA_FONT_HEIGHT = 9.0F;
 
    protected float size;
    protected float scale;
@@ -36,20 +30,13 @@ public class CustomFontUtil {
    public CustomFontUtil(float size, boolean useConsolas) {
       this.size = size;
       this.useConsolas = useConsolas;
-      this.scale = size / ClientFonts.BASE_SIZE;
+      this.scale = size / VANILLA_FONT_HEIGHT;
    }
 
+   /** Returns the current vanilla font, or null before Minecraft is ready. */
    protected Font font() {
-      return ClientFonts.get();
-   }
-
-   protected FontDescription description() {
-      return this.useConsolas ? CONSOLAS : PRODUCT_SANS;
-   }
-
-   private MutableComponent sequence(String text) {
-      Style style = Style.EMPTY.withFont(this.description());
-      return Component.literal(text).withStyle(style);
+      Minecraft minecraft = Minecraft.getInstance();
+      return minecraft == null ? null : minecraft.font;
    }
 
    /** Draws text with its top-left at (x, y). */
@@ -63,36 +50,46 @@ public class CustomFontUtil {
    }
 
    protected void drawInternal(String text, double x, double y, int color, boolean shadow) {
-      if (text == null || text.isEmpty()) {
+      // Vanilla treats a fully transparent text color as opaque, so skip it
+      // here instead of letting faded-out text pop back to full opacity.
+      if (text == null || text.isEmpty() || (color >>> 24) == 0 || this.scale <= 0.0F) {
          return;
       }
-      GuiGraphics g = RenderUtil.getContext();
-      if (g == null) {
+      GuiGraphics graphics = RenderUtil.getContext();
+      Font font = this.font();
+      if (graphics == null || font == null) {
          return;
       }
-      g.pose().pushMatrix();
-      g.pose().translate((float)x, (float)y);
-      if (this.scale != 1.0F) {
-         g.pose().scale(this.scale, this.scale);
+      graphics.pose().pushMatrix();
+      try {
+         graphics.pose().translate((float)x, (float)y);
+         if (this.scale != 1.0F) {
+            graphics.pose().scale(this.scale, this.scale);
+         }
+         graphics.drawString(font, text, 0, 0, color, shadow);
+      } finally {
+         graphics.pose().popMatrix();
       }
-      g.drawString(this.font(), this.sequence(text), 0, 0, color, shadow);
-      g.pose().popMatrix();
    }
 
-   /** Width of the text in GUI units (scaled to this font's size). */
+   /** Width of the text in GUI units, including the requested size scaling. */
    public int getStringWidth(String text) {
       if (text == null || text.isEmpty()) {
          return 0;
       }
-      return Math.round((float)this.font().width((net.minecraft.network.chat.FormattedText)this.sequence(text)) * this.scale);
+      Font font = this.font();
+      if (font == null) {
+         return 0;
+      }
+      return Math.round((float)font.width(text) * this.scale);
    }
 
-   /** Height of the font in GUI units (the requested size). */
+   /** Height of the requested font in GUI units. */
    public float getFontHeight() {
       return this.size;
    }
 
-   /** Height of the font in GUI units (alias kept for the ported components). */
+   /** Alias kept for the ported components. */
    public float getStringHeight() {
       return this.size;
    }

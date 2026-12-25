@@ -384,17 +384,21 @@ public class NewGuiScreen extends Screen {
       );
 
       // ---- clip everything to the panel ----
-      double scX = this.panelX * s + tx + 1.0;
-      double scY = this.panelY * s + ty + 1.0;
-      double scX2 = (this.panelX + PANEL_W) * s + tx - 1.0;
-      double scY2 = (this.panelY + PANEL_H) * s + ty - 1.0;
+      // GuiGraphics.enableScissor transforms the rectangle by the CURRENT pose
+      // (translate + scale applied above), so the clip must be given in the
+      // same local panel coordinates as every draw call, NOT pre-transformed
+      // screen coordinates (that would apply the pose twice).
+      double scX = this.panelX + 1.0;
+      double scY = this.panelY + 1.0;
+      double scX2 = this.panelX + PANEL_W - 1.0;
+      double scY2 = this.panelY + PANEL_H - 1.0;
       RenderUtil.scissorRect((float)scX, (float)scY, (float)scX2, (float)scY2);
 
       // ---- content (search results > theme picker > category crossfade) ----
       // Clipped below the search bar: rows scroll in a dedicated region and
       // can never render behind or through the search box (user feedback).
       List rowsToDraw = this.visibleRows();
-      double clipTop = (this.panelY + SEARCH_DY + 21.0) * s + ty + 1.0;
+      double clipTop = this.panelY + SEARCH_DY + 21.0 + 1.0;
       RenderUtil.scissorRect((float)scX, (float)clipTop, (float)scX2, (float)scY2);
       this.drawRows(rowsToDraw, bx, by, opacity);
       if (this.themeMode && !this.isSearching()) {

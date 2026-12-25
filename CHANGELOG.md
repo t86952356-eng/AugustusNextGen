@@ -1,5 +1,33 @@
 # AugustusNextGen — Release Changelog
 
+## v0.2.2 — Vanilla font + crash-free NewGUI rendering
+
+- **Fixed the FCL crash when opening the NewGUI (RShift)**: the old custom
+  font code reflected on the private `Minecraft.fontManager` field, which does
+  not exist after Loom remapping (`NoSuchFieldException: fontManager`), and the
+  resulting null font crashed the game (`NullPointerException` in
+  `CustomFontUtil.getStringWidth`). **All text now uses Minecraft's built-in
+  font**, scaled to the original NewGUI sizes (13-32). The Product Sans /
+  Consolas TTFs, their font JSON files and `ClientFonts` are removed.
+- **Rewrote `RenderUtil` without any reflection**: rounded rects, outlines and
+  gradients are drawn with public `GuiGraphics` calls (`fill`,
+  `enableScissor`/`disableScissor`). The old code reflected on the private
+  `guiRenderState`/`scissorStack` fields, which also broke after remapping
+  (`NoSuchFieldException: guiRenderState`) and left the custom geometry
+  undrawn. Vanilla now handles blending, pose transforms and clipping.
+- **Fixed the panel clipping rectangle**: `GuiGraphics.enableScissor`
+  transforms the rectangle by the *current pose*, so `NewGuiScreen` now passes
+  local panel coordinates instead of pre-transformed screen coordinates (the
+  pose was being applied twice).
+- **Fixed mixed font sizes**: `NewGuiFonts` no longer shares one mutable font
+  instance, so keeping e.g. a size-20 and a size-15 reference at the same time
+  no longer resizes both of them.
+- Fully transparent text is no longer drawn (vanilla would render it opaque).
+- **Testing**: install this jar only after deleting every older
+  `AugustusNextGen` file from the mods folder, then open the menu with
+  **RShift**. FCL (Android) device test is the remaining acceptance step —
+  report any bug.
+
 ## v0.2.1 — FCL compatibility fix
 
 - **Fixed a launch crash on FCL (Fabric Loader 0.19.5)**: `fabric.mod.json`

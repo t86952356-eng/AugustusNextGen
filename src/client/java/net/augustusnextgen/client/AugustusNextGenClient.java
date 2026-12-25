@@ -3,7 +3,6 @@ package net.augustusnextgen.client;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.augustusnextgen.AugustusNextGen;
 import net.augustusnextgen.ClientManagers;
-import net.augustusnextgen.font.ClientFonts;
 import net.augustusnextgen.modules.render.NewGUI;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -27,9 +26,6 @@ public class AugustusNextGenClient implements ClientModInitializer {
    @Override
    public void onInitializeClient() {
       AugustusNextGen.LOGGER.info("{} client initializing", AugustusNextGen.NAME);
-
-      // custom fonts (productsans/consolas definition files)
-      ClientFonts.init();
 
       // module registry (NewGUI, ...)
       ClientManagers.init();

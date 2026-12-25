@@ -177,8 +177,7 @@ AugustusNextGen/
     │   └── AugustusNextGen.java          # ModInitializer + NAME/VERSION/CLIENT_COLOR
     ├── main/resources/
     │   ├── fabric.mod.json               # id, entrypoints, depends
-    │   ├── assets/augustusnextgen/font/  # productsans/consolas .ttf + .json (type ttf)
-    │   └── assets/augustusnextgen/lang/  # keybind translations
+    │   └── assets/augustusnextgen/lang/  # keybind translations (NO custom font assets: vanilla font only)
     └── client/java/net/augustusnextgen/
         ├── client/AugustusNextGenClient.java  # ClientModInitializer: fonts, modules, RShift, tick
         ├── ClientManagers.java                # static moduleManager + init()
@@ -203,7 +202,7 @@ its own `SKILL.md` documents the 1.8.9 systems).
 | Phase | Scope | Status |
 | --- | --- | --- |
 | 1 | Fabric mod skeleton for 1.21.11 (this file, cloud build, release pipeline) | **DONE** (v0.1.0) |
-| 2 | **NewGUI as the main menu** of the client, opened with **RShift** — ported **as-is**: experimental, no visual polish; a new modern theme system comes later (user decision) | **DONE (v0.2.0)** — cloud green; FCL device test pending |
+| 2 | **NewGUI as the main menu** of the client, opened with **RShift** — ported **as-is**: experimental, no visual polish; a new modern theme system comes later (user decision) | **DONE (v0.2.0), crash fixes in v0.2.2** (vanilla font, reflection-free rendering) — cloud green; FCL device test pending |
 | 3 | Core building blocks extracted from Augustus: **Rotation**, **PlaceBlock**, **Clicker**, **Switch**, plus **ALL** utility packages — **MoveUtil, TargetUtil, InventoryUtil and the rest, ported in full** (user decision: no utility may be left out, they are essential) | pending |
 | 4 | **Scaffold module — complete** (all its settings) for an end-to-end test of the result | pending |
 
@@ -272,27 +271,36 @@ Notes for extraction tasks:
     `mouseScrolled(double x, double y, double dx, double dy)` (dy: +1 per
     notch up), fields `minecraft` / `width` / `height` (replaces
     ScaledResolution). `setScreen(null)` closes.
-  - No `FontManager` accessor on Minecraft: custom fonts =
-    font JSON (`assets/<ns>/font/<name>.json`, provider `"type":"ttf"`,
-    fields file/shift/size/oversample; `"type":"reference"` to
-    `minecraft:include/space` for spacing) + reflect the private
-    `Minecraft.fontManager` field → `createFont()` → draw strings styled with
-    `Style.EMPTY.withFont(new FontDescription.Resource(id))` via the
-    `drawString(Font, Component, ...)` overload; width via
-    `Font.width(FormattedText)`.
-  - Custom geometry (rounded rects etc.): implement
-    `GuiElementRenderState` (`buildVertices` with
-    `vc.addVertexWith2DPose(poseSnapshot, x, y).setColor(argb)`,
-    `pipeline()` = `RenderPipelines.GUI`, `textureSetup()` =
-    `TextureSetup.noTexture()`, **non-null `bounds()` ScreenRectangle(x,y,w,h)`,
-    `scissorArea()` = reflect `GuiGraphics.scissorStack.peek()`) and submit
-    via the private `GuiGraphics.guiRenderState` field →
-    `submitGuiElement(...)`. GuiRenderer draws elements as **QUADS** — emit
-    quads (degenerate-duplicate the 4th vertex for triangles).
-    See `render/RenderUtil.java`.
-  - Scissor: `GuiGraphics.enableScissor(int,int,int,int)` /
-    `disableScissor()` push/pop the stack (replaces GL_SCISSOR); submitted
-    elements inherit it through `scissorArea()`.
+  - **Text uses Minecraft's built-in font only (v0.2.2 override, user
+    decision 2026-12-25)**: there is no `FontManager` accessor, no custom TTF
+    and no font JSON. `Minecraft.font` is public final; draw with
+    `GuiGraphics.drawString(Font, String, x, y, color, shadow)` and measure
+    with `Font.width(String)`. To keep the NewGUI's original sizes,
+    `CustomFontUtil` pushes the pose, translates to (x,y), scales by
+    `size / 9.0` (vanilla line height) and draws at (0,0); width is
+    `font.width(text) * scale`. Skip fully transparent colors — vanilla
+    renders them opaque. **Never reflect on `fontManager`**: the shipped jar
+    is Loom-remapped, so Mojang field names do not exist at runtime (this
+    caused `NoSuchFieldException: fontManager` + a fatal null-font NPE in
+    v0.2.1). `NewGuiFonts.font(size)` returns a NEW wrapper per call on
+    purpose — components keep several sizes alive at once (font20 + font15),
+    and a shared mutable instance silently resizes all of them.
+  - Custom geometry (rounded rects, outlines, gradients): **public API only** —
+    `RenderUtil` draws them with `GuiGraphics.fill(...)` (rounded corners are
+    horizontal 1px strips, gradients are per-row/column rects). Do NOT
+    implement `GuiElementRenderState` and do NOT reflect on
+    `GuiGraphics.guiRenderState` / `scissorStack`: both are non-public and
+    string-based reflection breaks in the remapped jar (v0.2.1 logged
+    `NoSuchFieldException: guiRenderState` and the custom geometry was never
+    drawn). `fill` captures the current pose and `scissorStack.peek()` itself,
+    so blending, transforms and clipping stay vanilla.
+  - **Scissor coordinates are pose-transformed**: `enableScissor(x1,y1,x2,y2)`
+    builds a `ScreenRectangle(x1,y1,w,h)` and transforms it by the CURRENT
+    pose matrix; `disableScissor()` just pops the stack. Always pass
+    coordinates in the same local space as the draw calls — the NewGUI screen
+    draws in panel space via `pose().translate(tx,ty)` + `scale(s)`, so passing
+    pre-transformed screen coordinates applies the pose twice and clips in the
+    wrong place (fixed in v0.2.2).
   - Key binds: `new KeyMapping(name, InputConstants.Type.KEYSYM, glfwKey,
     category)` where `category = KeyMapping.Category.register(Identifier...)`;
     register with Fabric `KeyBindingHelper` + `consumeClick()` on
@@ -328,3 +336,17 @@ Notes for extraction tasks:
   Central hiccup → "Repository Mojang is disabled due to earlier error").
   Not a code error — `POST /actions/runs/<id>/rerun` fixed it. Always read
   the job log before assuming a compile failure.
+ST /actions/runs/<id>/rerun` fixed it. Always read
+  the job log before assuming a compile failure.
+- **v0.2.2 crash fixes (2026-12-25)**: the FCL crash when opening the NewGUI
+  came from string-based reflection on Loom-remapped private fields
+  (`fontManager`, `guiRenderState`) plus the resulting null font. Fixed by
+  using `Minecraft.font` for all text and public `GuiGraphics` fill/scissor
+  calls for geometry; also fixed the double pose-transformed scissor
+  coordinates and the shared mutable font instance in `NewGuiFonts`.
+  Released as v0.2.2; FCL Android device test still pending.
+- **Local Gradle stall**: starting a build while an earlier Gradle daemon was
+  still alive left `remapJar` stuck for 25+ minutes with no diagnostic. If a
+  local build stalls, kill every Gradle process (look for `GradleDaemon` /
+  `GradleWrapperMain` in `ps`), delete `caches/fabric-loom/*.lock` and rerun
+  with `--no-daemon`; the retry then finished in 18s.

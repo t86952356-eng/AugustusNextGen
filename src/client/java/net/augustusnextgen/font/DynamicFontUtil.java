@@ -1,8 +1,7 @@
 package net.augustusnextgen.font;
 
 /**
- * Size-switchable font like Augustus' DynamicFontUtil: components may call
- * setFontSize to swap the effective size (the NewGuiFonts cache uses this).
+ * Size-switchable vanilla-font wrapper used by the NewGUI component cache.
  */
 public class DynamicFontUtil extends CustomFontUtil {
 
@@ -14,12 +13,12 @@ public class DynamicFontUtil extends CustomFontUtil {
       super(size, useConsolas);
    }
 
-   /** Sets a new pixel size; no-op when unchanged (mirrors the original). */
+   /** Sets a new requested size; no-op when unchanged or invalid. */
    public void setFontSize(float newSize) {
       if (newSize <= 0.0F || newSize == this.size) {
          return;
       }
       this.size = newSize;
-      this.scale = newSize / ClientFonts.BASE_SIZE;
+      this.scale = newSize / VANILLA_FONT_HEIGHT;
    }
 }
