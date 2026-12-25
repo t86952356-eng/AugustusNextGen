@@ -81,9 +81,12 @@ public abstract class Module extends AbstractFeature {
       this.toggle(!this.toggled);
    }
 
-   /** Flips the toggle state and fires hooks/listeners (matches Augustus' behavior). */
+   /** Sets the requested toggle state and fires hooks/listeners when it changes. */
    public void toggle(boolean flag) {
-      this.toggled = !this.toggled;
+      if (this.toggled == flag) {
+         return;
+      }
+      this.toggled = flag;
       if (this.toggled) {
          this.onEnable();
       } else {

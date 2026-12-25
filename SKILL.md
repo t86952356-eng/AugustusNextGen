@@ -186,7 +186,9 @@ AugustusNextGen/
         ├── modules/                          # lean Module/ModuleManager/Categorys + NewGUI
         ├── render/RenderUtil.java            # GuiRenderState quad submission
         ├── settings/                         # lean Setting core + all value types
-        └── utils/                            # MouseWheelTracker, KeyboardInputUtil
+        ├── events/                           # movement event data and phases
+        ├── viaversion/                       # motion threshold holder
+        └── utils/                            # Phase 3 batches; see PHASE3_UTILITIES.md
 ```
 
 ---
@@ -202,8 +204,8 @@ its own `SKILL.md` documents the 1.8.9 systems).
 | Phase | Scope | Status |
 | --- | --- | --- |
 | 1 | Fabric mod skeleton for 1.21.11 (this file, cloud build, release pipeline) | **DONE** (v0.1.0) |
-| 2 | **NewGUI as the main menu** of the client, opened with **RShift** — ported **as-is**: experimental, no visual polish; a new modern theme system comes later (user decision) | **DONE (v0.2.0), crash fixes in v0.2.2** (vanilla font, reflection-free rendering) — cloud green; FCL device test pending |
-| 3 | Core building blocks extracted from Augustus: **Rotation**, **PlaceBlock**, **Clicker**, **Switch**, plus **ALL** utility packages — **MoveUtil, TargetUtil, InventoryUtil and the rest, ported in full** (user decision: no utility may be left out, they are essential) | pending |
+| 2 | **NewGUI as the main menu** of the client, opened with **RShift** — ported **as-is**: experimental, no visual polish; a new modern theme system comes later (user decision) | **DONE (v0.2.0), crash fixes in v0.2.2** (vanilla font, reflection-free rendering) — cloud green; confirmed on FCL Android |
+| 3 | Core building blocks extracted from Augustus: **Rotation**, **PlaceBlock**, **Clicker**, **Switch**, plus **ALL** utility packages — **MoveUtil, TargetUtil, InventoryUtil and the rest, ported in full** (user decision: no utility may be left out, they are essential) | **IN PROGRESS** — 131/189 reference counterparts present, 58 pending; external prediction layer compile-checked; no Phase 3 release acceptance |
 | 4 | **Scaffold module — complete** (all its settings) for an end-to-end test of the result | pending |
 
 Notes for extraction tasks:
@@ -221,6 +223,14 @@ Notes for extraction tasks:
   NewGUI is ported as-is (experimental, no polish — a new modern theme system
   will replace the current palettes later); every utility package of Augustus
   gets ported (MoveUtil, TargetUtil, InventoryUtil, ...).
+- **Phase 3 checkpoint**: `PHASE3_UTILITIES.md` is the current inventory, not
+  the earlier 105/189 snapshot. The external `EntityPredictionHistory`,
+  `EntityPredictionState`, `EntityMotionSnapshot`, and `EntityMovementPredictor`
+  layer is present and compile-checked. `MoveUtil`, `PlayerInputPredictor`,
+  `ServerEntityPositionTracker`, `ContainerSlotQuery`, and
+  `BezierRotationStepper` were added in the latest batch. Packet-listener and
+  rotation-manager integration, behavioral
+  verification, and the remaining utilities are still unfinished.
 
 ---
 
@@ -344,7 +354,7 @@ ST /actions/runs/<id>/rerun` fixed it. Always read
   using `Minecraft.font` for all text and public `GuiGraphics` fill/scissor
   calls for geometry; also fixed the double pose-transformed scissor
   coordinates and the shared mutable font instance in `NewGuiFonts`.
-  Released as v0.2.2; FCL Android device test still pending.
+  Released as v0.2.2; FCL Android confirmation was received after this fix.
 - **Local Gradle stall**: starting a build while an earlier Gradle daemon was
   still alive left `remapJar` stuck for 25+ minutes with no diagnostic. If a
   local build stalls, kill every Gradle process (look for `GradleDaemon` /
@@ -358,6 +368,21 @@ ST /actions/runs/<id>/rerun` fixed it. Always read
   TTFs are gone), `AugustusNextGen-source-v0.2.2.zip`, `CHANGELOG.md`. The CI
   jar was downloaded and verified: `version=0.2.2`, loader `>=0.17.3`, no font
   assets, no `ClientFonts`. Local full `build` was also green after killing a
-  stale Gradle daemon. **FCL Android device test is still pending — do not
-  start Phase 3 until the user confirms the NewGUI opens with RShift without
-  crashing and reports no bug.**
+  stale Gradle daemon. FCL Android confirmation was subsequently received;
+  Phase 3 is approved and remains in progress.
+- **Phase 3 prediction/API checkpoint**: the external prediction layer uses
+  `EntityPredictionHistory`/`EntityPredictionState` instead of mixin fields.
+  Modern input is `ClientInput.keyPresses` with record accessors such as
+  `forward()`, `shift()`, and `jump()`. Collision code uses `Level.getCollisions`,
+  block friction uses `Block.getFriction()`, and packet position decoding uses
+  `VecDeltaCodec`. The latest `compileClientJava` check is green; this is not a
+  behavioral-parity or FCL verification claim.
+- **Phase 3 resource checkpoint**: all 78 Augustus OGG files and all eight
+  RenderSystem shader resources are present. `heimgesuchtes`, `legitevening`,
+  and `noisetest2.2dr` are referenced by `RotationPatternManager` but are absent
+  from both the checked-out reference and remote `b4.23.10-android` tree; do not
+  invent replacement pattern data. `RotationPatternManager` now skips absent
+  default patterns and reports an explicit error for a direct missing load.
+  `ServerEntityPositionTracker` still needs a
+  packet-listener hook, and `MoveUtil` still needs rotation-manager yaw
+  integration.

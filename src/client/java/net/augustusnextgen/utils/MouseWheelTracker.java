@@ -6,7 +6,7 @@ package net.augustusnextgen.utils;
  * reset every frame after the GUI consumed them (same lastDelta semantics
  * the original event-bus version had).
  */
-public final class MouseWheelTracker {
+public class MouseWheelTracker {
 
    private static final MouseWheelTracker INSTANCE = new MouseWheelTracker();
 
@@ -27,6 +27,12 @@ public final class MouseWheelTracker {
    public void endFrame() {
       this.lastDelta = 0;
       this.accumulatedDelta = 0;
+   }
+
+   /** @deprecated Wheel input is event-driven on modern Minecraft. */
+   @Deprecated
+   public void pollMouseWheel() {
+      // Screen mouseScrolled events call addDelta instead of LWJGL2 polling.
    }
 
    public int consumeDelta() {

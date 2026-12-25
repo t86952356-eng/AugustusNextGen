@@ -59,6 +59,13 @@ public class StringValue extends Setting {
    }
 
    @Override
+   public void randomize() {
+      if (!this.getDisplayName().contains("Point selection mode") && this.options.length > 0) {
+         this.setSelectedValue(this.options[java.util.concurrent.ThreadLocalRandom.current().nextInt(this.options.length)]);
+      }
+   }
+
+   @Override
    public void resetToDefault() {
       this.setSelectedValue(this.defaultValue);
    }

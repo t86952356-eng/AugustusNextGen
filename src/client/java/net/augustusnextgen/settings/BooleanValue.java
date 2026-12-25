@@ -1,5 +1,6 @@
 package net.augustusnextgen.settings;
 
+import java.util.concurrent.ThreadLocalRandom;
 import net.augustusnextgen.modules.Module;
 
 /** Lean port of Augustus' BooleanValue (value + default only). */
@@ -29,6 +30,11 @@ public class BooleanValue extends Setting {
    public void setValue(boolean value) {
       this.value = value;
       this.notifyValueChanged();
+   }
+
+   @Override
+   public void randomize() {
+      this.setValue(ThreadLocalRandom.current().nextBoolean());
    }
 
    @Override

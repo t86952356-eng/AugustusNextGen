@@ -1,6 +1,7 @@
 package net.augustusnextgen.settings;
 
 import net.augustusnextgen.modules.Module;
+import net.augustusnextgen.utils.math.MathStatisticsUtil;
 
 /**
  * Lean port of Augustus' DoubleValue: clamped double with decimal places
@@ -68,6 +69,15 @@ public class DoubleValue extends Setting {
 
    public void setDecimalPlaces(int decimalPlaces) {
       this.decimalPlaces = decimalPlaces;
+   }
+
+   @Override
+   public void randomize() {
+      if (this.getName().contains("frequency") || this.getDisplayName().contains("Rate of change")) {
+         this.setValue(MathStatisticsUtil.lerp(this.minValue, 5.0, Math.random()));
+      } else {
+         this.setValue(MathStatisticsUtil.lerp(this.minValue, this.maxValue, Math.random()));
+      }
    }
 
    @Override

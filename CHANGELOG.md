@@ -1,5 +1,23 @@
 # AugustusNextGen — Release Changelog
 
+## v0.2.3 — Phase 3 utility and prediction checkpoint
+
+- Added the external entity-prediction state/history/snapshot layer and a
+  modernized entity-movement predictor for Minecraft 1.21.11, including modern
+  input, collision, block-friction, and packet-position APIs.
+- Added modern counterparts for `MoveUtil`, `PlayerInputPredictor`,
+  `ServerEntityPositionTracker`, `ContainerSlotQuery`, and
+  `BezierRotationStepper`, plus supporting collision and movement-event code.
+- Added the Augustus OGG sound resources and RenderSystem shader resources.
+  The rotation-pattern loader now handles missing optional pattern resources
+  without a null-stream crash.
+- **Scope note**: this is a Phase 3 checkpoint release, not completion of
+  Phase 3. Fifty-eight reference utility files and packet-listener,
+  rotation-manager, and device integration work remain pending. No behavioral
+  parity claim is made.
+- **Verification**: the local `compileClientJava` check is green. Distributable
+  release assets are produced by the GitHub Actions build for this tag.
+
 ## v0.2.2 — Vanilla font + crash-free NewGUI rendering
 
 - **Fixed the FCL crash when opening the NewGUI (RShift)**: the old custom
