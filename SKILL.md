@@ -92,6 +92,10 @@ curl -s "https://api.github.com/repos/t86952356-eng/AugustusNextGen/actions/runs
 the Release. Verify the assets (`/releases?per_page=1`) and PATCH the release
 name if needed. `gh` CLI is NOT installed — use curl + REST only.
 
+**Standing user instruction**: after completing a task, publish its Release;
+do not leave a verified checkpoint only on `main`. Confirm the version number
+when a new release is requested.
+
 ---
 
 ## Section 4 — Toolchain notes (Minecraft 1.21.11 / Fabric)

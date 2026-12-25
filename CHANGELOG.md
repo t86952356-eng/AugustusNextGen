@@ -1,5 +1,17 @@
 # AugustusNextGen — Release Changelog
 
+## v0.2.4 — Phase 3 simulated entity checkpoint
+
+- Added modern Minecraft 1.21.11 counterparts for `SimulatedPlayerEntity` and
+  `SimulatedTargetEntity`, including the new `LocalPlayer` constructor and
+  `LivingEntity` type, level, and equipment APIs.
+- **Scope note**: this is a Phase 3 checkpoint release, not completion of
+  Phase 3. The inventory is 133/189 counterparts present with 56 missing.
+  Integration, semantic review, and FCL device validation remain pending. No
+  behavioral parity or device-acceptance claim is made.
+- **Verification**: the GitHub Actions build for this tag is the release gate
+  for the jar, source archive, and changelog assets.
+
 ## v0.2.3 — Phase 3 utility and prediction checkpoint
 
 - Added the external entity-prediction state/history/snapshot layer and a
