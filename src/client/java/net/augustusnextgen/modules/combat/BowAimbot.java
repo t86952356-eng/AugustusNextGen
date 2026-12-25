@@ -351,14 +351,30 @@ public final class BowAimbot extends Module {
 
       Rotation requested = ClientManagers.rotationController.getCurrentRotation();
       float difference = Mth.wrapDegrees(requested.yaw - this.mc.player.getYRot());
-      // The reference Default mode rotates in 45-degree sectors; Advanced
-      // keeps the continuous angle. Entity.moveRelative uses this same
-      // x*cos-z*sin / z*cos+x*sin convention for Vec2.x/Vec2.y input.
-      double angle = "Advanced".equals(this.moveFix.getSelectedValue())
-         ? difference : snapMoveFixAngle(difference);
-      double radians = Math.toRadians(angle);
-      double sin = Math.sin(radians);
-      double cos = Math.cos(radians);
+      // The reference Default mode uses unscaled 45-degree sector matrices
+      // followed by component clamping. Advanced keeps a continuous rotation.
+      // Entity.moveRelative uses x*cos-z*sin / z*cos+x*sin for Vec2 input.
+      boolean advanced = "Advanced".equals(this.moveFix.getSelectedValue());
+      double sin;
+      double cos;
+      if (advanced) {
+         double radians = Math.toRadians(difference);
+         sin = Math.sin(radians);
+         cos = Math.cos(radians);
+      } else {
+         int sector = (int) Math.round(snapMoveFixAngle(difference) / 45.0);
+         sector = (sector % 8 + 8) % 8;
+         switch (sector) {
+            case 1 -> { cos = 1.0; sin = 1.0; }
+            case 2 -> { cos = 0.0; sin = 1.0; }
+            case 3 -> { cos = -1.0; sin = 1.0; }
+            case 4 -> { cos = -1.0; sin = 0.0; }
+            case 5 -> { cos = -1.0; sin = -1.0; }
+            case 6 -> { cos = 0.0; sin = -1.0; }
+            case 7 -> { cos = 1.0; sin = -1.0; }
+            default -> { cos = 1.0; sin = 0.0; }
+         }
+      }
       double correctedX = original.x * cos - original.y * sin;
       double correctedY = original.x * sin + original.y * cos;
 
