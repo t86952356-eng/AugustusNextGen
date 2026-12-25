@@ -18,11 +18,13 @@ import net.augustusnextgen.utils.rotation.EntityBoundsUtil;
 import net.augustusnextgen.utils.rotation.HitboxAngleUtil;
 import net.augustusnextgen.utils.rotation.Rotation;
 import net.augustusnextgen.utils.rotation.RotationEngine;
+import net.augustusnextgen.utils.input.MouseInputUtil;
 import net.augustusnextgen.utils.simulation.ProjectileSimulator;
 import net.augustusnextgen.utils.simulation.TrajectoryPredictionUtil;
 import net.minecraft.client.player.ClientInput;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ArrowItem;
 import net.minecraft.world.item.BowItem;
@@ -30,6 +32,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
+import org.lwjgl.glfw.GLFW;
 
 /**
  * Modern BowAimbot test module for Minecraft 1.21.11.
@@ -57,6 +60,7 @@ public final class BowAimbot extends Module {
    private boolean hasValidTrajectory;
    private boolean wasFullyCharged;
    private boolean releaseRequested;
+   private boolean useRequestPending = true;
    private int lastTargetId = -1;
    private int lastLoggedTargetId = -1;
    private long lastLoggedRotationTick = -1L;
@@ -91,13 +95,15 @@ public final class BowAimbot extends Module {
       this.lastLoggedRotationTick = -1L;
       this.lastBlockedStatus = "";
       this.lastBlockedStatusLogMs = 0L;
-      AugustusNextGen.LOGGER.info("[BowAimbot] enabled; hold Use with a bow and supported ammunition");
+      this.useRequestPending = true;
+      AugustusNextGen.LOGGER.info("[BowAimbot] enabled; hold Use/right mouse with a bow and supported ammunition");
    }
 
    @Override
    public void onDisable() {
       this.stopAiming();
       this.rotationEngine.reset();
+      this.useRequestPending = true;
       AugustusNextGen.LOGGER.info("[BowAimbot] disabled");
    }
 
@@ -105,17 +111,21 @@ public final class BowAimbot extends Module {
    public void onWorldLoad() {
       this.clearTarget();
       this.rotationEngine.reset();
+      this.useRequestPending = true;
    }
 
    @Override
    public void onTick() {
+      LocalPlayer player = this.mc.player;
+      if (player != null && this.mc.level != null && this.mc.screen == null) {
+         this.updateBowUse(player);
+      }
       if (!this.canAimBow()) {
-         this.logBlockedStatus("waiting for a closed screen, held Use, a bow, and supported ammunition");
+         this.logBlockedStatus(this.getBlockedReason());
          this.stopAiming();
          return;
       }
 
-      LocalPlayer player = this.mc.player;
       this.targetSelection.setCurrentTarget(this.target);
       this.target = null;
       this.hasValidTrajectory = false;
@@ -221,12 +231,102 @@ public final class BowAimbot extends Module {
          return false;
       }
 
-      // Some servers/FCL builds do not synchronize isUsingItem() immediately
-      // after the client starts drawing a bow. The pressed Use key is enough
-      // to acquire a target and request rotations; AutoShoot still requires an
-      // actual bow charge in shouldReleaseBow().
-      boolean usingBow = player.isUsingItem() && player.getUseItem().getItem() instanceof BowItem;
-      return (this.mc.options.keyUse.isDown() || usingBow) && this.hasArrowsInInventory(bowStack);
+      // FCL can deliver a touch right-click without updating KeyMapping.
+      // Accept either the key state, the actual GLFW button, or an already
+      // active bow. AutoShoot still requires a real charge below.
+      return (this.isUseIntentDown() || this.isUsingBow(player))
+         && this.hasArrowsInInventory(bowStack);
+   }
+
+   /** Polls the native button as a fallback for FCL touch controls. */
+   private boolean isUseIntentDown() {
+      boolean keyDown = this.mc.options != null && this.mc.options.keyUse != null
+         && this.mc.options.keyUse.isDown();
+      return keyDown || MouseInputUtil.isButtonDown(GLFW.GLFW_MOUSE_BUTTON_RIGHT);
+   }
+
+   private boolean isUsingBow(LocalPlayer player) {
+      if (player == null || !(player.getUseItem().getItem() instanceof BowItem)) {
+         return false;
+      }
+      // TicksUsingItem covers the brief interval before the entity flag is
+      // synchronized by some client/server combinations.
+      return player.isUsingItem() || player.getTicksUsingItem() > 0;
+   }
+
+   /**
+    * If vanilla did not start the bow from the touch event, make one bounded
+    * use request for this press. This does not repeatedly fire or draw the
+    * bow: a new request is armed only after Use is released.
+    */
+   private void updateBowUse(LocalPlayer player) {
+      if (!this.isUseIntentDown()) {
+         this.useRequestPending = true;
+         return;
+      }
+      if (!this.useRequestPending || this.isUsingBow(player) || this.mc.gameMode == null) {
+         return;
+      }
+
+      ItemStack bowStack = this.getBowStack();
+      if (!(bowStack.getItem() instanceof BowItem) || !this.hasArrowsInInventory(bowStack)) {
+         return;
+      }
+      InteractionHand hand = this.getBowHand(player);
+      if (hand == null) {
+         return;
+      }
+
+      this.useRequestPending = false;
+      try {
+         this.mc.gameMode.useItem(player, hand);
+         AugustusNextGen.LOGGER.info("[BowAimbot] use requested: hand={}, keyUse={}, rightMouse={}",
+            hand, this.mc.options.keyUse.isDown(),
+            MouseInputUtil.isButtonDown(GLFW.GLFW_MOUSE_BUTTON_RIGHT));
+      } catch (Throwable t) {
+         this.useRequestPending = true;
+         AugustusNextGen.LOGGER.error("[BowAimbot] could not request bow use", t);
+      }
+   }
+
+   private InteractionHand getBowHand(LocalPlayer player) {
+      if (player.getUseItem().getItem() instanceof BowItem) {
+         return player.getUsedItemHand();
+      }
+      if (player.getMainHandItem().getItem() instanceof BowItem) {
+         return InteractionHand.MAIN_HAND;
+      }
+      if (player.getOffhandItem().getItem() instanceof BowItem) {
+         return InteractionHand.OFF_HAND;
+      }
+      return null;
+   }
+
+   private String getBlockedReason() {
+      LocalPlayer player = this.mc.player;
+      if (player == null) {
+         return "waiting for local player";
+      }
+      if (this.mc.level == null) {
+         return "waiting for world";
+      }
+      if (this.mc.screen != null) {
+         return "close the GUI before using BowAimbot";
+      }
+      ItemStack bowStack = this.getBowStack();
+      if (!(bowStack.getItem() instanceof BowItem)) {
+         return "no bow in main hand or off hand";
+      }
+      if (!this.hasArrowsInInventory(bowStack)) {
+         return "no supported ammunition in inventory";
+      }
+      boolean keyDown = this.mc.options.keyUse.isDown();
+      boolean mouseDown = MouseInputUtil.isButtonDown(GLFW.GLFW_MOUSE_BUTTON_RIGHT);
+      if (!keyDown && !mouseDown && !this.isUsingBow(player)) {
+         return "hold Use/right mouse; keyUse=false, rightMouse=false";
+      }
+      return "waiting for bow use state; keyUse=" + keyDown + ", rightMouse=" + mouseDown
+         + ", using=" + this.isUsingBow(player);
    }
 
    private boolean hasArrowsInInventory(ItemStack bowStack) {
@@ -266,7 +366,7 @@ public final class BowAimbot extends Module {
          return false;
       }
       LocalPlayer player = this.mc.player;
-      if (player == null || !player.isUsingItem()
+      if (player == null || !this.isUsingBow(player)
          || !(player.getUseItem().getItem() instanceof BowItem bow)) {
          this.wasFullyCharged = false;
          return false;
