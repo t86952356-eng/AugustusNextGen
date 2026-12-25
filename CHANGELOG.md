@@ -1,5 +1,24 @@
 # AugustusNextGen — Release Changelog
 
+## v0.2.8 — Log-driven BowAimbot repair and KillAura integration
+
+- The supplied FCL log showed that BowAimbot was enabled and its tick ran, but
+  it stopped at the GUI and ammunition gates before target acquisition or
+  rotation. There was no module-tick or rotation-dispatch exception in that log.
+- Aiming and rotation no longer depend on successful ammunition detection.
+  AutoShoot still requires supported ammunition and a real bow charge.
+- Inventory detection now uses the 1.21.11 inventory predicate and main-item
+  list plus hand checks, with an inventory diagnostic at module enable.
+- Enabling BowAimbot from NewGUI closes that screen so gameplay input is not
+  blocked by the menu.
+- Added a compact `KillAura` module and its `HysteresisRangeTracker` helper.
+  Both are registered in `ClientManagers`, receive world resets, and share the
+  existing target filters, rotation engine, and rotation arbiter. KillAura uses
+  rotation priority 3; BowAimbot uses 4 when both are enabled.
+- **Verification status**: this is a compile/release checkpoint, not an FCL
+  device-acceptance or full legacy-parity claim. Test target acquisition,
+  rotation packets, bow release, and melee attacks on the device.
+
 ## v0.2.7 — FCL touch-use repair for BowAimbot
 
 - Added native right-mouse polling as a fallback when FCL touch controls do

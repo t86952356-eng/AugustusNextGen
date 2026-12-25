@@ -14,6 +14,11 @@ Current BowAimbot integration note: `input/MouseInputUtil.java` is present and
 is used by the v0.2.7 FCL touch-use fallback. This is an input integration
 checkpoint, not a claim of device acceptance or complete Phase 3 parity.
 
+Module integration checkpoint: `modules/combat/KillAura.java` and
+`modules/combat/killaura/HysteresisRangeTracker.java` are registered through
+`ClientManagers` and use the shared target/rotation infrastructure. They are
+compact functional counterparts, not a claim of complete KillAura parity.
+
 | Reference file | Status | Notes |
 | --- | --- | --- |
 | `ActionRateAccumulator.java` | Present / compile-checked | Target file present; included in the latest compileClientJava check. |

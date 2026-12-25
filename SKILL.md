@@ -448,3 +448,11 @@ ST /actions/runs/<id>/rerun` fixed it. Always read
   charge. Blocked logs identify screen, bow, ammunition, input, and delayed
   use-state causes. A successful cloud build is not FCL acceptance; request
   the device log and actual arrow/target/rotation result.
+- **Log-driven repair and package expansion (v0.2.8)**: the supplied FCL log
+  proved module ticking was active but BowAimbot stopped at GUI/ammunition
+  gates before target or rotation. Rotation no longer requires ammo detection;
+  AutoShoot retains ammo and real-charge checks. Inventory scanning now covers
+  the 1.21.11 predicate/main list and hands, and enabling from NewGUI closes
+  the screen. Added compact KillAura plus HysteresisRangeTracker, registered
+  both in ClientManagers and world reset, and connected them to the shared
+  target/rotation systems. Cloud compilation is not device acceptance.
