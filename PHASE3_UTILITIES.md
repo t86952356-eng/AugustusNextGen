@@ -215,6 +215,7 @@ Status means that the target file exists and was included in a successful build;
 - RenderSystem resources: **8/8** reference files are present under `src/main/resources/assets/rendersystem/`.
 - Rotation patterns: `heimgesuchtes`, `legitevening`, and `noisetest2.2dr` are referenced by `RotationPatternManager`, but are absent from the checked-out and remote `b4.23.10-android` reference trees. The loader now skips absent default patterns and reports an explicit missing-resource error for direct loads; no pattern data has been invented.
 - Release `v0.2.4` (`497037934`) was published from tag `v0.2.4`; no behavioral-parity claim, client run, FCL device acceptance, or Phase 3 completion is implied by this inventory.
+- **Inventory note for v0.2.5**: the read-only parse before this checkpoint reported 189 documented rows, 140 present, and 49 missing (143 Java files under the utilities directory). The v0.2.4 inventory above is stale; regenerate this document only after module verification. The modern-functional BowAimbot module remains an integration/test checkpoint, not a semantic-parity claim.
 
 ## Batch status
 

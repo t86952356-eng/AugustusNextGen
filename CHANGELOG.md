@@ -1,5 +1,26 @@
 # AugustusNextGen — Release Changelog
 
+## v0.2.5-draft — BowAimbot modern-functional test module
+
+- Added a Minecraft 1.21.11 `BowAimbot` module draft with Old/New modes,
+  FOV and target filters, target prediction, arrow trajectory search,
+  AutoShoot, MoveFix, rotation requests, and world/player reset hooks.
+- Added supporting target selection, priority/sorting, rotation arbitration,
+  entity classification, bow projectile simulation, and trajectory helpers.
+  Villagers are excluded from the default mob classification; 1.21.11 entity
+  and item APIs replace legacy class and tag names where checked.
+- Fixed the active-use-item check, movement input hook, rotation continuity,
+  and default MoveFix sector matrices. The numerical MoveFix comparison passed
+  2,172 reference cases; this is not a game/runtime parity test.
+- **Scope remains incomplete**: the full Noise3 Advanced rotation simulator,
+  complete legacy projectile simulation, `TargetSortMode.displayNames()`, and
+  the remaining Phase 3 utilities are not implemented. No stubs are used to
+  conceal those gaps; this is a test module, not a semantic-parity claim.
+- **Testing required**: delete the old AugustusNextGen jar, install this one,
+  and test bow charge/release, target tags, rotations, and movement in game
+  or FCL. Report concrete failures. The GitHub Actions build is the release
+  gate; no client/FCL acceptance is claimed.
+
 ## v0.2.4 — Phase 3 simulated entity checkpoint
 
 - Added modern Minecraft 1.21.11 counterparts for `SimulatedPlayerEntity` and

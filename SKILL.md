@@ -420,3 +420,11 @@ ST /actions/runs/<id>/rerun` fixed it. Always read
   matches the repository. The inventory remains 133/189 present with 56
   missing; no client run, FCL device acceptance, or behavioral-parity claim
   is made.
+- **BowAimbot modern-functional checkpoint (2026-12-25)**: v0.2.5 is an
+  unfinished integration checkpoint, not completed phase validation. Its
+  module draft and helpers use modern entity/item APIs; the Noise3 Advanced
+  simulator, complete legacy projectile simulation, TargetSortMode names, and
+  remaining Phase 3 utilities remain incomplete. Default MoveFix matched 2,172
+  numerical reference cases, but no in-game/FCL behavior has been verified.
+  Publish each subsequent fix/update as a new Release and request concrete
+  in-game/FCL reports rather than claiming parity from builds or file presence.
