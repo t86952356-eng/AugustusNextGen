@@ -1,5 +1,14 @@
 # AugustusNextGen — Release Changelog
 
+## v0.2.1 — FCL compatibility fix
+
+- **Fixed a launch crash on FCL (Fabric Loader 0.19.5)**: `fabric.mod.json`
+  required `fabricloader >=0.20.1` (copied from the example-mod template)
+  while Fabric API itself only needs `>=0.17.3`. The dependency floor is now
+  `>=0.17.3`, which the loader shipped with FCL satisfies.
+- Install **this** jar only and delete every older `AugustusNextGen` file
+  from the mods folder (the v0.1.0/v0.2.0 jars carry the bad requirement).
+
 ## v0.2.0 — Phase 2: NewGUI main menu (RShift)
 
 - **NewGUI ported from Augustus (as-is, experimental)**: all 22 files of the
