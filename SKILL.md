@@ -398,3 +398,10 @@ ST /actions/runs/<id>/rerun` fixed it. Always read
   131/189 counterparts are present, 58 are missing, and 3 extra support
   files exist. Integration, semantic review, and FCL Android validation
   remain pending; no behavioral-parity or device-acceptance claim is made.
+- **Phase 3 continuation (`phase3-continue`)**: ported
+  `SimulatedPlayerEntity` and `SimulatedTargetEntity` to the Minecraft
+  1.21.11 constructors and equipment APIs. Cloud `./gradlew build` run
+  `51739274486` succeeded on commit `61e6395`; the inventory now has 133/189
+  counterparts present and 56 missing. Local Gradle attempts encountered
+  sandbox OOM; no client run, FCL device validation, or behavioral-parity
+  claim is made.

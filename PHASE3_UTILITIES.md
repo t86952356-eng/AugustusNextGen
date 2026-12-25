@@ -4,11 +4,11 @@ Reference: `net/augustus/utils` in `t86952356-eng/Augustus`.
 Target: `net/augustusnextgen/utils` in `AugustusNextGen`.
 
 Total reference files: **189**.
-Present target counterparts: **131**.
-Missing reference files: **58**.
-Target utility Java files: **134** (includes support files not in the reference inventory).
+Present target counterparts: **133**.
+Missing reference files: **56**.
+Target utility Java files: **136** (includes support files not in the reference inventory).
 
-Status means that the target file exists and was included in the latest `compileClientJava` check; it does **not** establish behavioral parity or device verification.
+Status means that the target file exists and was included in a successful build; it does **not** establish behavioral parity, client integration, or device verification.
 
 | Reference file | Status | Notes |
 | --- | --- | --- |
@@ -192,8 +192,8 @@ Status means that the target file exists and was included in the latest `compile
 | `simulation/PlayerTickSnapshot.java` | Present / compile-checked | Target file present; included in the latest compileClientJava check. |
 | `simulation/PositionHistoryProvider.java` | Present / compile-checked | Target file present; included in the latest compileClientJava check. |
 | `simulation/ProjectileSimulator.java` | Pending | Minecraft 1.8.9 API: net.minecraft.block.Block, net.minecraft.block.BlockLiquid, net.minecraft.block.material.Material ...; Augustus dependency: net.augustus.ClientManagers, net.augustus.modules.combat.BowAimbot, net.augustus.modules.legit.AutoRod ... |
-| `simulation/SimulatedPlayerEntity.java` | Pending | Minecraft 1.8.9 API: net.minecraft.client.Minecraft, net.minecraft.client.entity.EntityPlayerSP, net.minecraft.client.network.NetHandlerPlayClient ... |
-| `simulation/SimulatedTargetEntity.java` | Pending | Minecraft 1.8.9 API: net.minecraft.entity.EntityLivingBase, net.minecraft.item.ItemStack, net.minecraft.world.World |
+| `simulation/SimulatedPlayerEntity.java` | Present / build-checked | Modern LocalPlayer constructor port; cloud build 51739274486 passed. Constructor now explicitly requires ClientRecipeBook and Input. |
+| `simulation/SimulatedTargetEntity.java` | Present / build-checked | Modern LivingEntity constructor/equipment API port; cloud build 51739274486 passed. Requires explicit EntityType and Level; legacy accessors retained. |
 | `simulation/TrajectoryPredictionUtil.java` | Pending | Minecraft 1.8.9 API: net.minecraft.client.entity.EntityPlayerSP, net.minecraft.entity.EntityLivingBase, net.minecraft.util.MathHelper ... |
 | `target/TargetConditionOperator.java` | Present / compile-checked | Target file present; included in the latest compileClientJava check. |
 | `target/TargetFilterPreset.java` | Present / compile-checked | Target file present; included in the latest compileClientJava check. |
@@ -210,11 +210,11 @@ Status means that the target file exists and was included in the latest `compile
 
 ## Verification and resource closure
 
-- Latest Java check: `/tmp/phase3-final-compile.log` — `compileClientJava` exited 0 with `BUILD SUCCESSFUL`.
+- Latest cloud build: GitHub Actions run `51739274486` on branch `phase3-continue`, commit `61e6395` — `./gradlew build` exited 0 with `BUILD SUCCESSFUL`.
 - Sound resources: **78/78** reference OGG files are present under `src/main/resources/assets/augustus/sounds/`, including `mlg/hitmarker.ogg`.
 - RenderSystem resources: **8/8** reference files are present under `src/main/resources/assets/rendersystem/`.
 - Rotation patterns: `heimgesuchtes`, `legitevening`, and `noisetest2.2dr` are referenced by `RotationPatternManager`, but are absent from the checked-out and remote `b4.23.10-android` reference trees. The loader now skips absent default patterns and reports an explicit missing-resource error for direct loads; no pattern data has been invented.
-- No full jar build, cloud build, tag, release, behavioral-parity claim, or Phase 3 release acceptance is implied by this inventory.
+- Cloud build succeeded on `phase3-continue`; no new tag/release, behavioral-parity claim, client run, or Phase 3 release acceptance is implied by this inventory.
 
 ## Batch status
 
