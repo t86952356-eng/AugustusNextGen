@@ -314,3 +314,17 @@ Notes for extraction tasks:
   faster and safer than deleting methods one by one. ColorSetting rainbow /
   fade logic, ModeSetting custom-mode file subsystem and config
   (de)serialization are deferred until a module needs them.
+- **FCL runs Fabric Loader 0.19.5 (2026-12-25)**: FCL's bundled loader was
+  older than the example-mod template's `fabricloader >=0.20.1` floor, so the
+  mod failed resolution before launch ("only the wrong version is present:
+  0.19.5"). **Keep the fabricloader floor at `>=0.17.3`** (exactly what
+  Fabric API itself requires) — never copy the template's current-version
+  floor. Also remember users may still install old jars: when bumping the
+  requirement, tell them to delete every previous AugustusNextGen jar from
+  mods. Released as **v0.2.1** (Release `496848453`) with `version=0.2.1`
+  in `gradle.properties`.
+- **CI dependency flakes happen**: the first v0.2.1 release run failed with
+  `Could not GET repo.maven.apache.org/...commons-parent-85.pom` (Maven
+  Central hiccup → "Repository Mojang is disabled due to earlier error").
+  Not a code error — `POST /actions/runs/<id>/rerun` fixed it. Always read
+  the job log before assuming a compile failure.
