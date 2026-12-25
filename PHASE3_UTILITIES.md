@@ -210,12 +210,12 @@ Status means that the target file exists and was included in a successful build;
 
 ## Verification and resource closure
 
-- Latest tagged cloud build: GitHub Actions run `51743365543` on tag `v0.2.4`, commit `81a750e` — `./gradlew build` exited 0 with `BUILD SUCCESSFUL`.
+- v0.2.4 tagged cloud build: GitHub Actions run `51743365543` on tag `v0.2.4`, commit `81a750e` — `./gradlew build` exited 0 with `BUILD SUCCESSFUL`.
 - Sound resources: **78/78** reference OGG files are present under `src/main/resources/assets/augustus/sounds/`, including `mlg/hitmarker.ogg`.
 - RenderSystem resources: **8/8** reference files are present under `src/main/resources/assets/rendersystem/`.
 - Rotation patterns: `heimgesuchtes`, `legitevening`, and `noisetest2.2dr` are referenced by `RotationPatternManager`, but are absent from the checked-out and remote `b4.23.10-android` reference trees. The loader now skips absent default patterns and reports an explicit missing-resource error for direct loads; no pattern data has been invented.
 - Release `v0.2.4` (`497037934`) was published from tag `v0.2.4`; no behavioral-parity claim, client run, FCL device acceptance, or Phase 3 completion is implied by this inventory.
-- **Inventory note for v0.2.5**: the read-only parse before this checkpoint reported 189 documented rows, 140 present, and 49 missing (143 Java files under the utilities directory). The v0.2.4 inventory above is stale; regenerate this document only after module verification. The modern-functional BowAimbot module remains an integration/test checkpoint, not a semantic-parity claim.
+- **Inventory note for v0.2.5**: the read-only parse before this checkpoint reported 189 documented rows, 140 present, and 49 missing (143 Java files under the utilities directory). The v0.2.4 inventory above is stale; regenerate this document only after module verification. The modern-functional BowAimbot module remains an integration/test checkpoint, not a semantic-parity claim; cloud build results and in-game/FCL results are tracked separately.
 
 ## Batch status
 

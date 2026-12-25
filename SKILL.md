@@ -422,9 +422,13 @@ ST /actions/runs/<id>/rerun` fixed it. Always read
   is made.
 - **BowAimbot modern-functional checkpoint (2026-12-25)**: v0.2.5 is an
   unfinished integration checkpoint, not completed phase validation. Its
-  module draft and helpers use modern entity/item APIs; the Noise3 Advanced
-  simulator, complete legacy projectile simulation, TargetSortMode names, and
-  remaining Phase 3 utilities remain incomplete. Default MoveFix matched 2,172
-  numerical reference cases, but no in-game/FCL behavior has been verified.
-  Publish each subsequent fix/update as a new Release and request concrete
-  in-game/FCL reports rather than claiming parity from builds or file presence.
+  module draft and helpers use modern entity/item APIs, including NPC and
+  vanilla-team classification. Rotation continuity/release, low-charge arrow
+  simulation, MoveFix sectors, and TargetSortMode names have been repaired.
+  The compact RotationEngine is not the full Noise3 Advanced simulator, the
+  projectile simulator is bow-only, Friend/AntiBot filters are omitted because
+  their modules are absent, and remaining Phase 3 utilities are incomplete.
+  Default MoveFix matched 2,172 numerical reference cases, but no in-game/FCL
+  behavior has been verified. Publish each subsequent fix/update as a new
+  Release and request concrete in-game/FCL reports rather than claiming parity
+  from builds or file presence.
