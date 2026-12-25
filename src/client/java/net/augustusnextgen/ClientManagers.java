@@ -1,5 +1,8 @@
 package net.augustusnextgen;
 
+import java.util.function.Consumer;
+import java.util.function.Supplier;
+import net.augustusnextgen.modules.Module;
 import net.augustusnextgen.modules.ModuleManager;
 import net.augustusnextgen.modules.combat.BowAimbot;
 import net.augustusnextgen.modules.combat.KillAura;
@@ -10,27 +13,50 @@ import net.augustusnextgen.utils.rotation.RotationController;
 public final class ClientManagers {
    public static ModuleManager moduleManager = new ModuleManager();
    public static RotationController rotationController = new RotationController();
+   private static boolean initialized;
 
    private ClientManagers() {
    }
 
    /** Resets gameplay state after a world/player transition. */
    public static void onWorldLoad() {
-      BowAimbot bowAimbot = moduleManager.get(BowAimbot.class);
-      if (bowAimbot != null) {
-         bowAimbot.onWorldLoad();
+      resetModule(BowAimbot.class, BowAimbot::onWorldLoad);
+      resetModule(KillAura.class, KillAura::onWorldLoad);
+      try {
+         rotationController.reset();
+      } catch (Throwable t) {
+         AugustusNextGen.LOGGER.error("Rotation reset failed during world load", t);
       }
-      KillAura killAura = moduleManager.get(KillAura.class);
-      if (killAura != null) {
-         killAura.onWorldLoad();
-      }
-      rotationController.reset();
    }
 
-   /** Registers every module; called from the client entrypoint. */
+   /** Registers every module independently so one bad module cannot stop tick dispatch. */
    public static void init() {
-      moduleManager.register(new NewGUI(), "Opens the Rise style NewGUI click menu (experimental port)");
-      moduleManager.register(new BowAimbot(), "Modern 1.21.11 bow aimbot test module");
-      moduleManager.register(new KillAura(), "Compact modern KillAura using shared target and rotation systems");
+      if (initialized) {
+         return;
+      }
+      initialized = true;
+      registerModule(NewGUI::new, "Opens the Rise style NewGUI click menu (experimental port)");
+      registerModule(BowAimbot::new, "Modern 1.21.11 bow aimbot test module");
+      registerModule(KillAura::new, "Compact modern KillAura using shared target and rotation systems");
+      AugustusNextGen.LOGGER.info("[ClientManagers] registered modules: {}", moduleManager.getModules().size());
+   }
+
+   private static void registerModule(Supplier<Module> supplier, String description) {
+      try {
+         moduleManager.register(supplier.get(), description);
+      } catch (Throwable t) {
+         AugustusNextGen.LOGGER.error("Module registration failed: {}", description, t);
+      }
+   }
+
+   private static <T extends Module> void resetModule(Class<T> type, Consumer<T> reset) {
+      try {
+         T module = moduleManager.get(type);
+         if (module != null) {
+            reset.accept(module);
+         }
+      } catch (Throwable t) {
+         AugustusNextGen.LOGGER.error("Module world reset failed: {}", type.getSimpleName(), t);
+      }
    }
 }
