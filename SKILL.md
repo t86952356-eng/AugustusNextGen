@@ -409,3 +409,14 @@ ST /actions/runs/<id>/rerun` fixed it. Always read
   counterparts present and 56 missing. Local Gradle attempts encountered
   sandbox OOM; no client run, FCL device validation, or behavioral-parity
   claim is made.
+- **v0.2.4 checkpoint released**: commit `81a750e` → main push run
+  `51743149644` success; annotated tag `v0.2.4` → release run `51743365543`
+  success → Release **`497037934`** `AugustusNextGen v0.2.4`
+  (https://github.com/t86952356-eng/AugustusNextGen/releases/tag/v0.2.4).
+  Assets: `AugustusNextGen-0.2.4.jar` (4,112,679 B),
+  `AugustusNextGen-source-v0.2.4.zip` (4,012,126 B), and `CHANGELOG.md`
+  (6,943 B). Downloaded archives passed ZIP integrity checks; the jar and
+  source archive both report version `0.2.4`, and the released changelog
+  matches the repository. The inventory remains 133/189 present with 56
+  missing; no client run, FCL device acceptance, or behavioral-parity claim
+  is made.
