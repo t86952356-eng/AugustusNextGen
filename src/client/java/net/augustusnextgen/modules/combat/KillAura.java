@@ -11,14 +11,17 @@ import net.augustusnextgen.modules.combat.killaura.HysteresisRangeTracker;
 import net.augustusnextgen.settings.BooleanValue;
 import net.augustusnextgen.settings.DoubleValue;
 import net.augustusnextgen.settings.SettingGroup;
+import net.augustusnextgen.settings.StringValue;
 import net.augustusnextgen.settings.TargetSelectionSettings;
 import net.augustusnextgen.utils.combat.EntityTargetSelector;
 import net.augustusnextgen.utils.combat.TargetFilterPresets;
 import net.augustusnextgen.utils.rotation.EntityBoundsUtil;
+import net.augustusnextgen.utils.rotation.MoveFixMode;
 import net.augustusnextgen.utils.rotation.Rotation;
 import net.augustusnextgen.utils.rotation.RotationEngine;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
@@ -34,6 +37,8 @@ public final class KillAura extends Module {
    private final DoubleValue fovPitch;
    private final DoubleValue attackDelay;
    private final BooleanValue autoAttack;
+   public final StringValue moveFix;
+   public final BooleanValue moveFixIntave;
    private final TargetSelectionSettings targetSelection;
    private final RotationEngine rotationEngine;
    private final HysteresisRangeTracker rangeTracker = new HysteresisRangeTracker();
@@ -52,6 +57,10 @@ public final class KillAura extends Module {
       this.fovPitch = (DoubleValue)new DoubleValue(this, "FovPitch", 90.0, 0.0, 180.0, 0).markVisualOnly();
       this.attackDelay = new DoubleValue(this, "AttackDelay", 100.0, 0.0, 1000.0, 0);
       this.autoAttack = new BooleanValue(this, "AutoAttack", true);
+      this.moveFix = new StringValue(this, "MoveFix", "Default", new String[]{"None", "Default", "Advanced"});
+      this.moveFix.withDisplayName("SilentMoveFix");
+      this.moveFixIntave = new BooleanValue(this, "MoveFixIntave", true);
+      this.moveFixIntave.withVisibility(() -> !"None".equals(this.moveFix.getSelectedValue()));
       this.targetSelection = new TargetSelectionSettings(this, TargetFilterPresets.createCombatFilter());
       this.targetSelection.withSorting();
       SettingGroup rotations = new SettingGroup(this, "Rotations", true);
@@ -122,7 +131,11 @@ public final class KillAura extends Module {
       float[] angles = this.anglesTo(player, aimPoint);
       Rotation rotation = this.rotationEngine.rotateTowards(
          angles[0], angles[1], ClientManagers.rotationController.getPreviousRotation());
-      ClientManagers.rotationController.requestRotation(rotation, 3, this);
+      MoveFixMode moveFixMode = "None".equals(this.moveFix.getSelectedValue())
+         ? MoveFixMode.NONE
+         : "Advanced".equals(this.moveFix.getSelectedValue()) ? MoveFixMode.ADVANCED : MoveFixMode.DEFAULT;
+      ClientManagers.rotationController.requestRotation(
+         rotation, 3, this, moveFixMode, this.moveFixIntave.getValue());
       this.aimTicks++;
 
       boolean aligned = Math.abs(Mth.wrapDegrees(rotation.yaw - angles[0])) <= 12.0F
@@ -145,7 +158,10 @@ public final class KillAura extends Module {
          || player.distanceTo(this.target) > this.range.getValue() + 0.5) {
          return;
       }
+      // Match vanilla's entity attack order: interact first, then swing.
+      // RotationController invokes this only after the movement packet.
       this.mc.gameMode.attack(player, this.target);
+      player.swing(InteractionHand.MAIN_HAND);
       this.lastAttackMs = System.currentTimeMillis();
       AugustusNextGen.LOGGER.info("[KillAura] attack sent: target={}, distance={}",
          this.target.getId(), player.distanceTo(this.target));

@@ -2,6 +2,7 @@ package net.augustusnextgen;
 
 import java.util.function.Consumer;
 import java.util.function.Supplier;
+import net.augustusnextgen.config.ClientConfigManager;
 import net.augustusnextgen.modules.Module;
 import net.augustusnextgen.modules.ModuleManager;
 import net.augustusnextgen.modules.combat.BowAimbot;
@@ -13,6 +14,7 @@ import net.augustusnextgen.utils.rotation.RotationController;
 public final class ClientManagers {
    public static ModuleManager moduleManager = new ModuleManager();
    public static RotationController rotationController = new RotationController();
+   public static final ClientConfigManager configManager = new ClientConfigManager();
    private static boolean initialized;
 
    private ClientManagers() {

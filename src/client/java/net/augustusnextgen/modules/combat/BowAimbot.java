@@ -17,12 +17,12 @@ import net.augustusnextgen.utils.combat.EntityTargetSelector;
 import net.augustusnextgen.utils.combat.TargetFilterPresets;
 import net.augustusnextgen.utils.rotation.EntityBoundsUtil;
 import net.augustusnextgen.utils.rotation.HitboxAngleUtil;
+import net.augustusnextgen.utils.rotation.MoveFixMode;
 import net.augustusnextgen.utils.rotation.Rotation;
 import net.augustusnextgen.utils.rotation.RotationEngine;
 import net.augustusnextgen.utils.input.MouseInputUtil;
 import net.augustusnextgen.utils.simulation.ProjectileSimulator;
 import net.augustusnextgen.utils.simulation.TrajectoryPredictionUtil;
-import net.minecraft.client.player.ClientInput;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
@@ -31,7 +31,6 @@ import net.minecraft.world.item.ArrowItem;
 import net.minecraft.world.item.BowItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
 import org.lwjgl.glfw.GLFW;
 
@@ -178,7 +177,11 @@ public final class BowAimbot extends Module {
 
       Rotation rotation = this.rotationEngine.rotateTowards(
          yaw, pitch, ClientManagers.rotationController.getPreviousRotation());
-      ClientManagers.rotationController.requestRotation(rotation, 4, this);
+      MoveFixMode moveFixMode = "None".equals(this.moveFix.getSelectedValue())
+         ? MoveFixMode.NONE
+         : "Advanced".equals(this.moveFix.getSelectedValue()) ? MoveFixMode.ADVANCED : MoveFixMode.DEFAULT;
+      ClientManagers.rotationController.requestRotation(
+         rotation, 4, this, moveFixMode, this.moveFixIntave.getValue());
       this.aimTicks++;
       if (this.lastLoggedRotationTick < 0L
          || this.mc.player.tickCount - this.lastLoggedRotationTick >= 20) {
@@ -568,68 +571,4 @@ public final class BowAimbot extends Module {
       ClientManagers.rotationController.release(this);
    }
 
-   /** Called by KeyboardInputMixin after vanilla builds its movement vector. */
-   public static Vec2 correctMoveInput(ClientInput input, Vec2 original) {
-      if (input == null || original == null) {
-         return original;
-      }
-      BowAimbot module = ClientManagers.moduleManager.get(BowAimbot.class);
-      return module == null ? original : module.applyMoveFix(original);
-   }
-
-   private static double snapMoveFixAngle(float difference) {
-      // Match the reference sector boundaries, including exact negative
-      // half-sector values (Math.round alone rounds those toward zero).
-      double sectors = difference >= 0.0F
-         ? Math.floor(difference / 45.0 + 0.5)
-         : Math.ceil(difference / 45.0 - 0.5);
-      return sectors * 45.0;
-   }
-
-   private Vec2 applyMoveFix(Vec2 original) {
-      if (!this.isToggled() || !this.canAimBow() || this.target == null
-         || !ClientManagers.rotationController.isOwnedBy(this)
-         || "None".equals(this.moveFix.getSelectedValue()) || this.mc.player == null) {
-         return original;
-      }
-      if (original.x == 0.0F && original.y == 0.0F) {
-         return original;
-      }
-
-      Rotation requested = ClientManagers.rotationController.getCurrentRotation();
-      float difference = Mth.wrapDegrees(requested.yaw - this.mc.player.getYRot());
-      // The reference Default mode uses unscaled 45-degree sector matrices
-      // followed by component clamping. Advanced keeps a continuous rotation.
-      // Entity.moveRelative uses x*cos-z*sin / z*cos+x*sin for Vec2 input.
-      boolean advanced = "Advanced".equals(this.moveFix.getSelectedValue());
-      double sin;
-      double cos;
-      if (advanced) {
-         double radians = Math.toRadians(difference);
-         sin = Math.sin(radians);
-         cos = Math.cos(radians);
-      } else {
-         int sector = (int) Math.round(snapMoveFixAngle(difference) / 45.0);
-         sector = (sector % 8 + 8) % 8;
-         switch (sector) {
-            case 1 -> { cos = 1.0; sin = 1.0; }
-            case 2 -> { cos = 0.0; sin = 1.0; }
-            case 3 -> { cos = -1.0; sin = 1.0; }
-            case 4 -> { cos = -1.0; sin = 0.0; }
-            case 5 -> { cos = -1.0; sin = -1.0; }
-            case 6 -> { cos = 0.0; sin = -1.0; }
-            case 7 -> { cos = 1.0; sin = -1.0; }
-            default -> { cos = 1.0; sin = 0.0; }
-         }
-      }
-      double correctedX = original.x * cos - original.y * sin;
-      double correctedY = original.x * sin + original.y * cos;
-
-      if (this.moveFixIntave.getValue() && original.y != 0.0F && correctedY * original.y < 0.0) {
-         correctedY = 0.0;
-      }
-      correctedX = Mth.clamp(correctedX, -1.0, 1.0);
-      correctedY = Mth.clamp(correctedY, -1.0, 1.0);
-      return new Vec2((float) correctedX, (float) correctedY);
-   }
 }

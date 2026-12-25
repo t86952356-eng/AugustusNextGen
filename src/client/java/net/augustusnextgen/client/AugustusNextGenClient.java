@@ -6,6 +6,7 @@ import net.augustusnextgen.ClientManagers;
 import net.augustusnextgen.modules.render.NewGUI;
 import net.augustusnextgen.utils.simulation.EntityPredictionHistory;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.minecraft.client.KeyMapping;
@@ -34,6 +35,8 @@ public class AugustusNextGenClient implements ClientModInitializer {
 
       // module registry (NewGUI, ...)
       ClientManagers.init();
+      ClientManagers.configManager.init();
+      ClientLifecycleEvents.CLIENT_STOPPING.register(client -> ClientManagers.configManager.save());
 
       // RShift opens the NewGUI (1.21.11 key categories are registered ids)
       KeyMapping.Category category = KeyMapping.Category.register(
@@ -72,13 +75,10 @@ public class AugustusNextGenClient implements ClientModInitializer {
             ClientManagers.moduleManager.onTick();
          } catch (Throwable t) {
             AugustusNextGen.LOGGER.error("Module dispatch failed", t);
-         } finally {
-            try {
-               ClientManagers.rotationController.applyPendingRotation();
-            } catch (Throwable t) {
-               AugustusNextGen.LOGGER.error("Rotation dispatch failed", t);
-            }
          }
+         // Rotation is applied by LocalPlayerMixin at the next player tick,
+         // before input and vanilla movement packets. Applying it here would
+         // be too late for this tick's movement and MoveFix.
          if (client.level == null || client.player == null) {
             EntityPredictionHistory.clear();
             ClientManagers.rotationController.reset();

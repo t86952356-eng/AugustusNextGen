@@ -24,6 +24,7 @@ import net.minecraft.world.phys.Vec3;
 public final class ProjectileSimulator {
    public static final int NO_HIT = Integer.MAX_VALUE;
    private static final double ARROW_DRAG = 0.99;
+   private static final double ARROW_WATER_INERTIA = 0.6;
    private static final double ARROW_GRAVITY = 0.05;
 
    private final Minecraft mc = Minecraft.getInstance();
@@ -43,11 +44,13 @@ public final class ProjectileSimulator {
          // While the client has not confirmed the use state yet, aim using a
          // full-charge preview. Once charging starts, use the real charge so
          // the simulated trajectory follows the arrow that will be fired.
+         // getTicksUsingItem() is elapsed time: useDuration - remaining ticks,
+         // exactly the value BowItem.releaseUsing passes to getPowerForTime.
          power = bow.getPowerForTime(player.getTicksUsingItem());
       }
-      double yawRadians = Math.toRadians(yaw);
-      Vec3 eye = entity.position().add(0.0, entity.getEyeHeight() - 0.1, 0.0);
-      this.position = eye.add(-Math.cos(yawRadians) * 0.16, 0.0, -Math.sin(yawRadians) * 0.16);
+      // AbstractArrow's LivingEntity constructor uses the shooter's exact
+      // position and eye height; there is no legacy horizontal spawn offset.
+      this.position = new Vec3(entity.getX(), entity.getEyeY() - 0.1, entity.getZ());
 
       // Vanilla does not launch a useful arrow below this charge threshold.
       // Keep the simulated motion empty so New mode reports NO_HIT instead of
@@ -82,9 +85,18 @@ public final class ProjectileSimulator {
       }
 
       for (int tick = 0; tick < maxTicks; tick++) {
+         // AbstractArrow saves the current motion before applying water
+         // inertia. The saved vector is used for this tick's movement; the
+         // inertia-scaled vector is retained for the following tick.
+         Vec3 stepMotion = this.motion;
+         boolean inWater = this.isInWater(this.position);
+         if (inWater) {
+            this.motion = this.motion.scale(ARROW_WATER_INERTIA);
+         }
+
          Vec3 start = this.position;
-         Vec3 end = start.add(this.motion);
-         HitResult blockHit = this.mc.level.clip(new ClipContext(
+         Vec3 end = start.add(stepMotion);
+         HitResult blockHit = this.mc.level.clipIncludingBorder(new ClipContext(
             start,
             end,
             ClipContext.Block.COLLIDER,
@@ -92,26 +104,67 @@ public final class ProjectileSimulator {
             this.shooter
          ));
          boolean blocked = blockHit.getType() == HitResult.Type.BLOCK;
-         Optional<Vec3> entityHit = targetBox.clip(start, end);
+         // ProjectileUtil.computeMargin() uses the arrow's tickCount. ClientLevel
+         // increments that counter before tick(), so loop tick zero corresponds
+         // to tickCount one. The direct box is tried first; the inflated box is
+         // only a fallback and must be checked against blocks as vanilla does.
+         float hitMargin = Math.max(0.0F, Math.min(0.3F, (tick - 1) / 20.0F));
+         Vec3 segmentEnd = blockHit.getLocation();
+         Optional<Vec3> entityHit = this.findTargetHit(start, segmentEnd, targetBox, hitMargin);
 
          if (entityHit.isPresent()) {
-            if (!blocked || start.distanceTo(entityHit.get()) <= start.distanceTo(blockHit.getLocation())) {
-               return tick;
-            }
-            return NO_HIT;
+            return tick;
          }
          if (blocked) {
             return NO_HIT;
          }
 
-         this.position = end;
-         boolean inWater = this.mc.level.getFluidState(BlockPos.containing(this.position)).is(FluidTags.WATER);
-         this.motion = this.motion.scale(inWater ? 0.6 : ARROW_DRAG).add(0.0, -ARROW_GRAVITY, 0.0);
-         if (this.position.y() < targetBox.minY && this.motion.y() < 0.0) {
-            return NO_HIT;
+         this.position = segmentEnd;
+         // Non-water drag is applied after movement; water already received
+         // its pre-movement inertia above. Gravity is applied last.
+         if (!this.isInWater(this.position)) {
+            this.motion = this.motion.scale(ARROW_DRAG);
          }
+         this.motion = this.motion.add(0.0, -ARROW_GRAVITY, 0.0);
       }
       return NO_HIT;
+   }
+
+   /**
+    * Single-target equivalent of ProjectileUtil.getManyEntityHitResult. The
+    * direct clip wins immediately. Otherwise, when the arrow margin is positive,
+    * vanilla clips the inflated box and then verifies the original box from that
+    * hit towards the target centre (shortened by a blocking collision).
+    */
+   private Optional<Vec3> findTargetHit(Vec3 start, Vec3 end, AABB targetBox, float hitMargin) {
+      Optional<Vec3> directHit = targetBox.clip(start, end);
+      if (directHit.isPresent() || hitMargin <= 0.0F) {
+         return directHit;
+      }
+
+      Optional<Vec3> expandedHit = targetBox.inflate(hitMargin).clip(start, end);
+      if (expandedHit.isEmpty()) {
+         return Optional.empty();
+      }
+
+      Vec3 expandedLocation = expandedHit.get();
+      Vec3 centre = targetBox.getCenter();
+      HitResult fallbackBlock = this.mc.level.clipIncludingBorder(new ClipContext(
+         expandedLocation,
+         centre,
+         ClipContext.Block.COLLIDER,
+         ClipContext.Fluid.NONE,
+         this.shooter
+      ));
+      if (fallbackBlock.getType() != HitResult.Type.MISS) {
+         centre = fallbackBlock.getLocation();
+      }
+      return targetBox.clip(expandedLocation, centre);
+   }
+
+   private boolean isInWater(Vec3 position) {
+      return this.mc.level != null
+         && this.mc.level.getFluidState(BlockPos.containing(position)).is(FluidTags.WATER);
    }
 
    public Vec3 getPosition() {

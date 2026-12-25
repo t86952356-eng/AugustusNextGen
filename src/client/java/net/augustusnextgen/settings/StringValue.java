@@ -33,9 +33,9 @@ public class StringValue extends Setting {
          return;
       }
       if (!selectedValue.equals(this.value)) {
+         this.value = selectedValue;
          this.notifyValueChanged();
       }
-      this.value = selectedValue;
    }
 
    public String getValue() {

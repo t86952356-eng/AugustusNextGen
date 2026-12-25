@@ -1,5 +1,26 @@
 # AugustusNextGen — Release Changelog
 
+## v0.2.9 — Movement prediction, rotation input, and persistence checkpoint
+
+- Added side-effect-free MoveFix movement prediction and shared player/mouse
+  rotation integration, including sneak-aware input correction and movement
+  packet tracking. The old KeyboardInput mixin is replaced by the player/mouse
+  mixins.
+- Added client JSON persistence for module enabled states and settings, with
+  autosave on changes and a save during client shutdown.
+- Wired MoveFix modes into BowAimbot and KillAura, preserved zero-input vanilla
+  auto-jump state, and added the melee swing after the attack interaction.
+- Corrected bow spawn/motion and water handling, and aligned arrow hit testing
+  with vanilla's direct-box, time-dependent margin, and block fallback paths.
+- **Keybind status**: RShift remains registered to open NewGUI. Per-module
+  toggle hotkeys (the module key code / ToggleUtil path) are not implemented in
+  this checkpoint; the KeybindSetting UI and persistence alone do not toggle a
+  module.
+- **Verification status**: the local full build and isolated movement,
+  rotation, projectile differential, and configuration round-trip checks passed.
+  FCL/in-game gameplay acceptance and the tag-driven cloud build remain separate
+  release checks.
+
 ## v0.2.8 — Log-driven BowAimbot repair and KillAura integration
 
 - The supplied FCL log showed that BowAimbot was enabled and its tick ran, but
