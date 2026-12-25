@@ -1,9 +1,11 @@
 package net.augustusnextgen.utils.target;
 
-import net.augustusnextgen.utils.rotation.Rotation;
 import java.util.function.ToDoubleFunction;
+import net.augustusnextgen.utils.rotation.Rotation;
 import net.minecraft.world.entity.Entity;
 
+/** Creates the entity score used by a target sorting mode. */
 public interface TargetSortEvaluator {
-   ToDoubleFunction createKeyExtractor(Rotation rotation, Entity entity, double d, boolean flag);
+   ToDoubleFunction<Entity> createKeyExtractor(Rotation rotation, Entity currentTarget, double border,
+      boolean switchOnlyInRange);
 }

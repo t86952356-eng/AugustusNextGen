@@ -1,0 +1,360 @@
+package net.augustusnextgen.modules.combat;
+
+import java.awt.Color;
+import java.util.Optional;
+import net.augustusnextgen.ClientManagers;
+import net.augustusnextgen.modules.Categorys;
+import net.augustusnextgen.modules.Module;
+import net.augustusnextgen.settings.BooleanValue;
+import net.augustusnextgen.settings.DoubleValue;
+import net.augustusnextgen.settings.SettingGroup;
+import net.augustusnextgen.settings.StringValue;
+import net.augustusnextgen.settings.TargetSelectionSettings;
+import net.augustusnextgen.utils.TuplePair;
+import net.augustusnextgen.utils.combat.EntityTargetSelector;
+import net.augustusnextgen.utils.combat.TargetFilterPresets;
+import net.augustusnextgen.utils.rotation.EntityBoundsUtil;
+import net.augustusnextgen.utils.rotation.HitboxAngleUtil;
+import net.augustusnextgen.utils.rotation.Rotation;
+import net.augustusnextgen.utils.rotation.RotationEngine;
+import net.augustusnextgen.utils.simulation.ProjectileSimulator;
+import net.augustusnextgen.utils.simulation.TrajectoryPredictionUtil;
+import net.minecraft.client.player.ClientInput;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ArrowItem;
+import net.minecraft.world.item.BowItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec2;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * Modern BowAimbot test module for Minecraft 1.21.11.
+ *
+ * The module keeps the reference mode, FOV, target, AutoShoot, brute-force and
+ * MoveFix controls. It uses LivingEntity/EntityType APIs instead of the old
+ * EntityLivingBase and tag names. The New mode uses the modern bow-only
+ * ProjectileSimulator; the legacy multi-projectile simulator is not required
+ * for this module.
+ */
+public final class BowAimbot extends Module {
+   private final StringValue mode;
+   public final SettingGroup rotations;
+   public final DoubleValue fovYaw;
+   public final DoubleValue fovPitch;
+   public final StringValue moveFix;
+   public final BooleanValue moveFixIntave;
+   public final BooleanValue autoShoot;
+   public final BooleanValue noHorizontalBruteforce;
+   private final TargetSelectionSettings targetSelection;
+   private final RotationEngine rotationEngine;
+
+   private LivingEntity target;
+   private long aimTicks;
+   private boolean hasValidTrajectory;
+   private boolean wasFullyCharged;
+   private int lastTargetId = -1;
+
+   public BowAimbot() {
+      super("BowAimbot", "BogenZiehlhilfe", new Color(12, 219, 77), Categorys.COMBAT);
+      this.mode = new StringValue(this, "Mode", "Old", new String[]{"Old", "New"});
+      this.rotations = new SettingGroup(this, "Rotations", true);
+      this.fovYaw = new DoubleValue(this, "FovYaw", 90.0, 0.0, 180.0, 0);
+      this.fovYaw.markVisualOnly();
+      this.fovPitch = new DoubleValue(this, "FovPitch", 90.0, 0.0, 180.0, 0);
+      this.fovPitch.markVisualOnly();
+      this.moveFix = new StringValue(this, "MoveFix", "Default", new String[]{"None", "Default", "Advanced"});
+      this.moveFix.withDisplayName("SilentMoveFix");
+      this.moveFixIntave = new BooleanValue(this, "MoveFixIntave", true);
+      this.moveFixIntave.withVisibility(() -> !"None".equals(this.moveFix.getSelectedValue()));
+      this.autoShoot = new BooleanValue(this, "AutoShoot", true);
+      this.noHorizontalBruteforce = new BooleanValue(this, "No horizontal bruteforce", false);
+      this.noHorizontalBruteforce.withVisibility(this::isNewModeSelected);
+      this.targetSelection = new TargetSelectionSettings(this, TargetFilterPresets.createCombatFilter());
+      this.targetSelection.withSorting();
+      this.rotationEngine = new RotationEngine(this, this.rotations);
+   }
+
+   @Override
+   public void onEnable() {
+      this.aimTicks = 0L;
+      this.target = null;
+      this.hasValidTrajectory = false;
+      this.wasFullyCharged = false;
+      this.lastTargetId = -1;
+      this.rotationEngine.reset();
+   }
+
+   @Override
+   public void onDisable() {
+      this.clearTarget();
+      ClientManagers.rotationController.release(this);
+      this.rotationEngine.reset();
+   }
+
+   @Override
+   public void onTick() {
+      if (!this.canAimBow()) {
+         this.clearTarget();
+         return;
+      }
+
+      LocalPlayer player = this.mc.player;
+      this.targetSelection.setCurrentTarget(this.target);
+      this.target = null;
+      this.hasValidTrajectory = false;
+      this.target = this.findTarget();
+      if (this.target == null) {
+         this.aimTicks = 0L;
+         return;
+      }
+      if (this.target.getId() != this.lastTargetId) {
+         this.lastTargetId = this.target.getId();
+         this.rotationEngine.reset();
+      }
+
+      float yaw;
+      float pitch;
+      if (this.isNewModeSelected()) {
+         TuplePair result = this.calculateTrajectoryAngles(this.target, this.getBowStack(), 6);
+         int flightTick = (Integer) result.getFirst();
+         if (flightTick == -1) {
+            this.aimTicks = 0L;
+            return;
+         }
+         float[] angles = (float[]) result.getSecond();
+         yaw = angles[0];
+         pitch = angles[1];
+         this.hasValidTrajectory = true;
+      } else {
+         float[] angles = this.calculateOldModeAngles(player, this.target);
+         yaw = angles[0];
+         pitch = angles[1];
+      }
+
+      Rotation rotation = this.rotationEngine.rotateTowards(
+         yaw, pitch, ClientManagers.rotationController.getRealRotation());
+      ClientManagers.rotationController.requestRotation(rotation, 4, this);
+      this.aimTicks++;
+
+      if (this.autoShoot.getValue() && this.aimTicks > 1L
+         && ClientManagers.rotationController.isOwnedBy(this) && this.shouldReleaseBow()) {
+         if (this.mc.gameMode != null) {
+            this.mc.gameMode.releaseUsingItem(player);
+         }
+         this.wasFullyCharged = false;
+      }
+   }
+
+   public LivingEntity getTarget() {
+      return this.target;
+   }
+
+   private LivingEntity findTarget() {
+      if (this.mc.level == null || this.mc.player == null) {
+         return null;
+      }
+      EntityTargetSelector selector = EntityTargetSelector.of(this.mc.level.entitiesForRendering())
+         .withTargetFilter(this.targetSelection.getTargetFilter())
+         .throughWalls(false)
+         .withinHitboxFov(this.fovYaw.getValue(), this.fovPitch.getValue())
+         .filterFocus();
+      Optional<net.minecraft.world.entity.Entity> best = selector.sortBy(
+         this.targetSelection.createTargetComparatorKey(
+            ClientManagers.rotationController.getRealRotation(), -1.0)).findBest();
+      return best.filter(LivingEntity.class::isInstance).map(LivingEntity.class::cast).orElse(null);
+   }
+
+   private boolean canAimBow() {
+      LocalPlayer player = this.mc.player;
+      return player != null && this.mc.level != null && this.mc.screen == null
+         && this.mc.options.keyUse.isDown() && player.isUsingItem()
+         && this.getBowStack().getItem() instanceof BowItem && this.hasArrowsInInventory();
+   }
+
+   private boolean hasArrowsInInventory() {
+      LocalPlayer player = this.mc.player;
+      if (player == null) {
+         return false;
+      }
+      for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
+         ItemStack stack = player.getInventory().getItem(slot);
+         if (!stack.isEmpty() && stack.getItem() instanceof ArrowItem) {
+            return true;
+         }
+      }
+      return false;
+   }
+
+   private ItemStack getBowStack() {
+      LocalPlayer player = this.mc.player;
+      if (player == null) {
+         return ItemStack.EMPTY;
+      }
+      ItemStack using = player.getUseItem();
+      if (using.getItem() instanceof BowItem) {
+         return using;
+      }
+      return player.getMainHandItem();
+   }
+
+   private boolean shouldReleaseBow() {
+      if (!this.hasValidTrajectory && this.isNewModeSelected()) {
+         return false;
+      }
+      LocalPlayer player = this.mc.player;
+      ItemStack stack = this.getBowStack();
+      if (player == null || !(stack.getItem() instanceof BowItem bow)) {
+         this.wasFullyCharged = false;
+         return false;
+      }
+      float power = bow.getPowerForTime(player.getTicksUsingItem());
+      if (power >= 1.0F) {
+         if (!this.wasFullyCharged) {
+            this.wasFullyCharged = true;
+            return false;
+         }
+         return true;
+      }
+      this.wasFullyCharged = false;
+      return false;
+   }
+
+   private float[] calculateOldModeAngles(LocalPlayer player, LivingEntity entity) {
+      double distance = player.distanceTo(entity);
+      int flightTicks = Math.max(1, (int) (distance / 1.75));
+      Vec3 predicted = TrajectoryPredictionUtil.predictTargetPosition(
+         player, entity, player.tickCount + flightTicks);
+      double displacement = predicted.distanceTo(player.position()) - distance;
+      if (displacement > 3.0) {
+         flightTicks = (int) (distance / (distance > 80.0 ? 1.25 : 1.5));
+      } else if (displacement < 3.0) {
+         flightTicks = (int) (distance / 1.8);
+      }
+      flightTicks = Math.max(1, flightTicks);
+      predicted = TrajectoryPredictionUtil.predictTargetPosition(player, entity, player.tickCount + flightTicks);
+      Vec3 aimPoint = predicted.add(0.0, entity.getEyeHeight(), 0.0);
+      float[] angles = this.anglesTo(aimPoint);
+      if (distance > 30.0) {
+         distance += (distance - 30.0) * 0.75;
+      }
+      angles[1] -= (float) distance * 0.11F;
+      return angles;
+   }
+
+   /** Searches predicted target positions and pitch/yaw candidates for an arrow hit. */
+   private TuplePair calculateTrajectoryAngles(LivingEntity entity, ItemStack stack, int requestedTicks) {
+      LocalPlayer player = this.mc.player;
+      if (player == null) {
+         return new TuplePair(-1, new float[]{0.0F, 0.0F});
+      }
+      int maxFlightTicks = Math.max(4, requestedTicks * 2);
+      for (int flightTick = 1; flightTick <= maxFlightTicks; flightTick++) {
+         Vec3 predicted = TrajectoryPredictionUtil.predictTargetPosition(
+            player, entity, player.tickCount + flightTick);
+         AABB box = EntityBoundsUtil.getEntityBoundingBoxAt(entity, predicted, true);
+         float[] base = this.anglesTo(box.getCenter());
+         double[] yawRange = HitboxAngleUtil.getYawRange(player.getEyePosition(), box);
+
+         for (float pitchOffset = 0.15F; pitchOffset < 45.0F; pitchOffset += 0.75F) {
+            for (float horizontal = 0.0F; horizontal < 0.5F; horizontal += 0.1F) {
+               if (this.noHorizontalBruteforce.getValue() && horizontal > 0.0F) {
+                  continue;
+               }
+               for (int side = -1; side <= 1; side += 2) {
+                  if (side == 1 && horizontal == 0.0F) {
+                     continue;
+                  }
+                  float candidatePitch = Mth.clamp(base[1] - pitchOffset, -90.0F, 90.0F);
+                  float candidateYaw;
+                  if (yawRange.length >= 2 && Double.isFinite(yawRange[0]) && Double.isFinite(yawRange[1])) {
+                     candidateYaw = Mth.wrapDegrees((float) HitboxAngleUtil.lerpRange(
+                        yawRange, Mth.clamp(0.5 + horizontal * side, 0.0, 1.0)));
+                  } else {
+                     candidateYaw = Mth.wrapDegrees(base[0] + horizontal * side * 90.0F);
+                  }
+                  ProjectileSimulator simulator = new ProjectileSimulator();
+                  simulator.initFromShooterAngles(player, stack, candidateYaw, candidatePitch);
+                  int hitTick = simulator.simulateArrowHitTick(50, entity, box);
+                  if (hitTick != ProjectileSimulator.NO_HIT) {
+                     return new TuplePair(hitTick + 1, new float[]{candidateYaw, candidatePitch});
+                  }
+               }
+            }
+         }
+      }
+      return new TuplePair(-1, new float[]{0.0F, 0.0F});
+   }
+
+   private float[] anglesTo(Vec3 point) {
+      LocalPlayer player = this.mc.player;
+      Vec3 eyes = player.getEyePosition();
+      double dx = point.x() - eyes.x();
+      double dy = point.y() - eyes.y();
+      double dz = point.z() - eyes.z();
+      double horizontal = Math.sqrt(dx * dx + dz * dz);
+      float yaw = (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0);
+      float pitch = (float) -Math.toDegrees(Math.atan2(dy, horizontal));
+      return new float[]{yaw, pitch};
+   }
+
+   private boolean isNewModeSelected() {
+      return "New".equals(this.mode.getSelectedValue());
+   }
+
+   private void clearTarget() {
+      this.target = null;
+      this.aimTicks = 0L;
+      this.hasValidTrajectory = false;
+      this.wasFullyCharged = false;
+      this.lastTargetId = -1;
+      this.targetSelection.setCurrentTarget(null);
+   }
+
+   /** Called by KeyboardInputMixin after vanilla builds its movement vector. */
+   public static Vec2 correctMoveInput(ClientInput input, Vec2 original) {
+      if (input == null || original == null) {
+         return original;
+      }
+      BowAimbot module = ClientManagers.moduleManager.get(BowAimbot.class);
+      return module == null ? original : module.applyMoveFix(original);
+   }
+
+   private Vec2 applyMoveFix(Vec2 original) {
+      if (!this.isToggled() || !this.canAimBow() || this.target == null
+         || !ClientManagers.rotationController.isOwnedBy(this)
+         || "None".equals(this.moveFix.getSelectedValue()) || this.mc.player == null) {
+         return original;
+      }
+      if (original.x == 0.0F && original.y == 0.0F) {
+         return original;
+      }
+
+      Rotation requested = ClientManagers.rotationController.getCurrentRotation();
+      float difference = Mth.wrapDegrees(requested.yaw - this.mc.player.getYRot());
+      double radians = Math.toRadians(difference);
+      double sin = Math.sin(radians);
+      double cos = Math.cos(radians);
+      // Entity.a(float, Vec3) uses x*cos-z*sin and z*cos+x*sin.
+      // Invert that transform to preserve the player's original world input.
+      double correctedX = original.x * cos + original.y * sin;
+      double correctedY = -original.x * sin + original.y * cos;
+
+      if ("Default".equals(this.moveFix.getSelectedValue())) {
+         double length = Math.sqrt(correctedX * correctedX + correctedY * correctedY);
+         if (length > 1.0E-6) {
+            double angle = Math.atan2(correctedY, correctedX);
+            double snapped = Math.round(angle / (Math.PI / 4.0)) * (Math.PI / 4.0);
+            correctedX = Math.cos(snapped) * length;
+            correctedY = Math.sin(snapped) * length;
+         }
+      }
+
+      if (this.moveFixIntave.getValue() && original.y != 0.0F && correctedY * original.y < 0.0) {
+         correctedY = 0.0;
+      }
+      return new Vec2((float) correctedX, (float) correctedY);
+   }
+}

@@ -53,6 +53,11 @@ public class AugustusNextGenClient implements ClientModInitializer {
             EntityPredictionHistory.tick(client);
          }
          ClientManagers.moduleManager.onTick();
+         ClientManagers.rotationController.applyPendingRotation();
+         if (client.level == null || client.player == null) {
+            EntityPredictionHistory.clear();
+            ClientManagers.rotationController.reset();
+         }
       });
    }
 

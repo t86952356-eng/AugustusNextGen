@@ -11,6 +11,7 @@ import net.minecraft.world.entity.animal.golem.SnowGolem;
 import net.minecraft.world.entity.animal.squid.Squid;
 import net.minecraft.world.entity.boss.wither.WitherBoss;
 import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.player.Player;
@@ -109,8 +110,10 @@ public final class EntityTypeUtil implements MC {
    }
 
    public static boolean isMob(Entity entity) {
-      return (entity instanceof Monster || entity instanceof IronGolem || entity instanceof SnowGolem
-         || entity instanceof Squid) && !(entity instanceof WitherBoss);
+      // Mob covers current and future hostile/passive mob subclasses; retain
+      // the non-Mob golem/squid categories from the reference filter.
+      return (entity instanceof Mob || entity instanceof Monster || entity instanceof IronGolem
+         || entity instanceof SnowGolem || entity instanceof Squid) && !(entity instanceof WitherBoss);
    }
 
    public static boolean isBot(Entity entity) {
