@@ -113,7 +113,8 @@ public final class EntityTypeUtil implements MC {
       // Mob covers current and future hostile/passive mob subclasses; retain
       // the non-Mob golem/squid categories from the reference filter.
       return (entity instanceof Mob || entity instanceof Monster || entity instanceof IronGolem
-         || entity instanceof SnowGolem || entity instanceof Squid) && !(entity instanceof WitherBoss);
+         || entity instanceof SnowGolem || entity instanceof Squid)
+         && !(entity instanceof WitherBoss) && !(entity instanceof Villager);
    }
 
    public static boolean isBot(Entity entity) {

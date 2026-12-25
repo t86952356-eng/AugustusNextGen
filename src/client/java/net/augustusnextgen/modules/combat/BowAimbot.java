@@ -114,6 +114,7 @@ public final class BowAimbot extends Module {
       this.target = this.findTarget();
       if (this.target == null) {
          this.aimTicks = 0L;
+         this.lastTargetId = -1;
          return;
       }
       if (this.target.getId() != this.lastTargetId) {
@@ -177,7 +178,7 @@ public final class BowAimbot extends Module {
       LocalPlayer player = this.mc.player;
       return player != null && this.mc.level != null && this.mc.screen == null
          && this.mc.options.keyUse.isDown() && player.isUsingItem()
-         && this.getBowStack().getItem() instanceof BowItem && this.hasArrowsInInventory();
+         && player.getUseItem().getItem() instanceof BowItem && this.hasArrowsInInventory();
    }
 
    private boolean hasArrowsInInventory() {
@@ -329,6 +330,15 @@ public final class BowAimbot extends Module {
       return module == null ? original : module.applyMoveFix(original);
    }
 
+   private static double snapMoveFixAngle(float difference) {
+      // Match the reference sector boundaries, including exact negative
+      // half-sector values (Math.round alone rounds those toward zero).
+      double sectors = difference >= 0.0F
+         ? Math.floor(difference / 45.0 + 0.5)
+         : Math.ceil(difference / 45.0 - 0.5);
+      return sectors * 45.0;
+   }
+
    private Vec2 applyMoveFix(Vec2 original) {
       if (!this.isToggled() || !this.canAimBow() || this.target == null
          || !ClientManagers.rotationController.isOwnedBy(this)
@@ -345,7 +355,7 @@ public final class BowAimbot extends Module {
       // keeps the continuous angle. Entity.moveRelative uses this same
       // x*cos-z*sin / z*cos+x*sin convention for Vec2.x/Vec2.y input.
       double angle = "Advanced".equals(this.moveFix.getSelectedValue())
-         ? difference : Math.round(difference / 45.0) * 45.0;
+         ? difference : snapMoveFixAngle(difference);
       double radians = Math.toRadians(angle);
       double sin = Math.sin(radians);
       double cos = Math.cos(radians);

@@ -27,7 +27,7 @@ public final class TargetPriorityMetrics implements MC {
       if (!(entity instanceof LivingEntity) || mc.player == null) {
          return 1_000_000.0;
       }
-      return Math.abs(angleDiffToEntityEyes(entity, mc.player.getYRot(), mc.player.getXRot())[0]);
+      return Math.abs(angleDiffToPos(entity.position(), mc.player.getYRot(), mc.player.getXRot())[0]);
    }
 
    public static double singleTargetScore(Entity entity, Entity currentTarget) {
@@ -40,7 +40,7 @@ public final class TargetPriorityMetrics implements MC {
       if (mc.player == null) {
          return 1_000_000.0;
       }
-      return Math.abs(angleDiffToEntityEyes(entity, mc.player.getYRot(), mc.player.getXRot())[0]);
+      return Math.abs(angleDiffToPos(entity.position(), mc.player.getYRot(), mc.player.getXRot())[0]);
    }
 
    public static double shortAimScore(Entity entity, Rotation rotation, double border) {

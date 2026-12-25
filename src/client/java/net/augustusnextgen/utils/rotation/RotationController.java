@@ -56,15 +56,13 @@ public final class RotationController {
 
       Rotation real = new Rotation(this.mc.player.getYRot(), this.mc.player.getXRot());
       this.realRotation = real;
-      // Keep the last dispatched rotation as the starting point for the next
-      // RotationEngine step. The real camera rotation is tracked separately.
-      this.previousRotation = new Rotation(this.currentRotation);
 
       if (this.pendingOwner != null && this.pendingRotation != null && this.mc.player.connection != null) {
          Rotation requested = new Rotation(this.pendingRotation);
          requested.yaw = Mth.wrapDegrees(requested.yaw);
          requested.pitch = Mth.clamp(requested.pitch, -90.0F, 90.0F);
          this.currentRotation = new Rotation(requested);
+         this.previousRotation = new Rotation(requested);
          this.activeOwner = this.pendingOwner;
          this.activePriority = this.pendingPriority;
          this.mc.player.connection.send(new ServerboundMovePlayerPacket.Rot(
@@ -75,6 +73,7 @@ public final class RotationController {
          ));
       } else {
          this.currentRotation = new Rotation(real);
+         this.previousRotation = new Rotation(real);
          this.activeOwner = null;
          this.activePriority = Integer.MAX_VALUE;
       }
@@ -102,6 +101,7 @@ public final class RotationController {
          this.activeOwner = null;
          this.activePriority = Integer.MAX_VALUE;
          this.currentRotation = new Rotation(this.realRotation);
+         this.previousRotation = new Rotation(this.realRotation);
       }
    }
 
