@@ -13,12 +13,13 @@ import net.minecraft.world.entity.boss.wither.WitherBoss;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.monster.Monster;
-import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.entity.npc.Npc;
+import net.minecraft.world.entity.npc.villager.AbstractVillager;
 import net.minecraft.world.entity.player.Player;
 
 /** Entity classification shared by target filters and combat modules. */
 public final class EntityTypeUtil implements MC {
-   private static Predicate<Entity> teammateResolver = entity -> false;
+   private static Predicate<Entity> teammateResolver = EntityTypeUtil::isVanillaTeammate;
    private static Predicate<Entity> friendResolver = entity -> false;
    private static Predicate<Entity> botResolver = entity -> false;
    private static Predicate<Entity> alertResolver = entity -> false;
@@ -29,9 +30,16 @@ public final class EntityTypeUtil implements MC {
    private EntityTypeUtil() {
    }
 
-   /** Integration hooks are replaced by the corresponding gameplay modules. */
+   /** Optional hooks for gameplay modules; absent modules are not emulated. */
    public static void setTeammateResolver(Predicate<Entity> resolver) {
-      teammateResolver = resolver == null ? entity -> false : resolver;
+      teammateResolver = resolver == null ? EntityTypeUtil::isVanillaTeammate : resolver;
+   }
+
+   private static boolean isVanillaTeammate(Entity entity) {
+      if (!(entity instanceof Player player) || mc.player == null) {
+         return false;
+      }
+      return player.getTeam() != null && player.getTeam() == mc.player.getTeam();
    }
 
    public static void setFriendResolver(Predicate<Entity> resolver) {
@@ -56,7 +64,8 @@ public final class EntityTypeUtil implements MC {
    }
 
    public static boolean isVillager(Entity entity) {
-      return entity instanceof Villager;
+      // AbstractVillager also covers WanderingTrader in modern Minecraft.
+      return entity instanceof AbstractVillager;
    }
 
    public static boolean isPlayer(Entity entity) {
@@ -111,10 +120,11 @@ public final class EntityTypeUtil implements MC {
 
    public static boolean isMob(Entity entity) {
       // Mob covers current and future hostile/passive mob subclasses; retain
-      // the non-Mob golem/squid categories from the reference filter.
+      // the non-Mob golem/squid categories from the reference filter. Npc
+      // excludes Villager, WanderingTrader, and other modern NPC entities.
       return (entity instanceof Mob || entity instanceof Monster || entity instanceof IronGolem
          || entity instanceof SnowGolem || entity instanceof Squid)
-         && !(entity instanceof WitherBoss) && !(entity instanceof Villager);
+         && !(entity instanceof WitherBoss) && !(entity instanceof Npc);
    }
 
    public static boolean isBot(Entity entity) {

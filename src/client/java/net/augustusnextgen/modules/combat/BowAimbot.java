@@ -79,18 +79,13 @@ public final class BowAimbot extends Module {
 
    @Override
    public void onEnable() {
-      this.aimTicks = 0L;
-      this.target = null;
-      this.hasValidTrajectory = false;
-      this.wasFullyCharged = false;
-      this.lastTargetId = -1;
+      this.stopAiming();
       this.rotationEngine.reset();
    }
 
    @Override
    public void onDisable() {
-      this.clearTarget();
-      ClientManagers.rotationController.release(this);
+      this.stopAiming();
       this.rotationEngine.reset();
    }
 
@@ -103,7 +98,7 @@ public final class BowAimbot extends Module {
    @Override
    public void onTick() {
       if (!this.canAimBow()) {
-         this.clearTarget();
+         this.stopAiming();
          return;
       }
 
@@ -113,8 +108,7 @@ public final class BowAimbot extends Module {
       this.hasValidTrajectory = false;
       this.target = this.findTarget();
       if (this.target == null) {
-         this.aimTicks = 0L;
-         this.lastTargetId = -1;
+         this.stopAiming();
          return;
       }
       if (this.target.getId() != this.lastTargetId) {
@@ -128,7 +122,7 @@ public final class BowAimbot extends Module {
          TuplePair result = this.calculateTrajectoryAngles(this.target, this.getBowStack(), 4);
          int flightTick = (Integer) result.getFirst();
          if (flightTick == -1) {
-            this.aimTicks = 0L;
+            this.stopAiming();
             return;
          }
          float[] angles = (float[]) result.getSecond();
@@ -319,6 +313,12 @@ public final class BowAimbot extends Module {
       this.wasFullyCharged = false;
       this.lastTargetId = -1;
       this.targetSelection.setCurrentTarget(null);
+   }
+
+   /** Stops both target state and the server-side silent rotation. */
+   private void stopAiming() {
+      this.clearTarget();
+      ClientManagers.rotationController.release(this);
    }
 
    /** Called by KeyboardInputMixin after vanilla builds its movement vector. */

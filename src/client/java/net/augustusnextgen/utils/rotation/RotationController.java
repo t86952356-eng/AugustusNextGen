@@ -23,6 +23,8 @@ public final class RotationController {
    private int pendingPriority = Integer.MAX_VALUE;
    private Module activeOwner;
    private int activePriority = Integer.MAX_VALUE;
+   private Module rotationOwner;
+   private boolean rotationOverridden;
    private boolean initialized;
 
    private void ensureInitialized() {
@@ -65,15 +67,17 @@ public final class RotationController {
          this.previousRotation = new Rotation(requested);
          this.activeOwner = this.pendingOwner;
          this.activePriority = this.pendingPriority;
-         this.mc.player.connection.send(new ServerboundMovePlayerPacket.Rot(
-            requested.yaw,
-            requested.pitch,
-            this.mc.player.onGround(),
-            this.mc.player.horizontalCollision
-         ));
+         this.rotationOwner = this.pendingOwner;
+         this.rotationOverridden = true;
+         this.sendRotation(requested);
       } else {
-         this.currentRotation = new Rotation(real);
-         this.previousRotation = new Rotation(real);
+         // A position-only vanilla packet does not restore the camera rotation.
+         // Keep the last dispatched rotation until this owner releases it, but
+         // do not report that owner as active for this tick's MoveFix.
+         if (!this.rotationOverridden) {
+            this.currentRotation = new Rotation(real);
+            this.previousRotation = new Rotation(real);
+         }
          this.activeOwner = null;
          this.activePriority = Integer.MAX_VALUE;
       }
@@ -92,17 +96,44 @@ public final class RotationController {
    }
 
    public void release(Module module) {
+      if (module == null) {
+         return;
+      }
       if (this.pendingOwner == module) {
          this.pendingOwner = null;
          this.pendingRotation = null;
          this.pendingPriority = Integer.MAX_VALUE;
       }
+      boolean restoreCamera = this.rotationOverridden
+         && (this.rotationOwner == module || this.activeOwner == module);
       if (this.activeOwner == module) {
          this.activeOwner = null;
          this.activePriority = Integer.MAX_VALUE;
-         this.currentRotation = new Rotation(this.realRotation);
-         this.previousRotation = new Rotation(this.realRotation);
       }
+      if (this.rotationOwner == module) {
+         this.rotationOwner = null;
+      }
+      if (restoreCamera) {
+         Rotation real = this.mc.player == null
+            ? new Rotation(this.realRotation)
+            : new Rotation(this.mc.player.getYRot(), this.mc.player.getXRot());
+         this.realRotation = real;
+         this.currentRotation = new Rotation(real);
+         this.previousRotation = new Rotation(real);
+         this.rotationOverridden = false;
+         if (this.mc.player != null && this.mc.player.connection != null) {
+            this.sendRotation(real);
+         }
+      }
+   }
+
+   private void sendRotation(Rotation rotation) {
+      this.mc.player.connection.send(new ServerboundMovePlayerPacket.Rot(
+         rotation.yaw,
+         rotation.pitch,
+         this.mc.player.onGround(),
+         this.mc.player.horizontalCollision
+      ));
    }
 
    public void reset() {
@@ -115,6 +146,8 @@ public final class RotationController {
       this.pendingPriority = Integer.MAX_VALUE;
       this.activeOwner = null;
       this.activePriority = Integer.MAX_VALUE;
+      this.rotationOwner = null;
+      this.rotationOverridden = false;
    }
 
    public Rotation getPreviousRotation() {
@@ -133,7 +166,7 @@ public final class RotationController {
    }
 
    public Rotation getMoveFixRotation() {
-      return this.activeOwner == null ? this.getRealRotation() : this.getCurrentRotation();
+      return this.rotationOverridden ? this.getCurrentRotation() : this.getRealRotation();
    }
 
    public int getActivePriority() {

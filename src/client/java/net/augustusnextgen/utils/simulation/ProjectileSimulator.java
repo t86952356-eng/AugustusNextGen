@@ -41,10 +41,19 @@ public final class ProjectileSimulator {
       if (entity instanceof LocalPlayer player && stack.getItem() instanceof BowItem bow) {
          power = bow.getPowerForTime(player.getTicksUsingItem());
       }
-
       double yawRadians = Math.toRadians(yaw);
       Vec3 eye = entity.position().add(0.0, entity.getEyeHeight() - 0.1, 0.0);
       this.position = eye.add(-Math.cos(yawRadians) * 0.16, 0.0, -Math.sin(yawRadians) * 0.16);
+
+      // Vanilla does not launch a useful arrow below this charge threshold.
+      // Keep the simulated motion empty so New mode reports NO_HIT instead of
+      // aiming along a trajectory that cannot be produced.
+      power = Math.min(power, 1.0F);
+      if (power < 0.1F) {
+         this.motion = Vec3.ZERO;
+         this.initialized = true;
+         return;
+      }
 
       Vec3 direction = Vec3.directionFromRotation(pitch, yaw);
       this.motion = direction.scale(power * 3.0);

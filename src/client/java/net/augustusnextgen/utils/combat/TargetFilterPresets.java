@@ -44,13 +44,16 @@ public final class TargetFilterPresets {
       return new EntityTargetFilter(copy);
    }
 
+   /** Filters backed by vanilla entities or modules included in this build. */
    public static EntityTargetFilter createCombatFilter() {
+      // Friend and AntiBot require their respective gameplay modules, which
+      // are not part of the modern-functional BowAimbot test module.
       return createFilter(new EntityTargetFilterOption[]{
          TargetFilterPreset.MYSELF.createOption(false), TargetFilterPreset.PLAYER.createOption(true),
          TargetFilterPreset.MOB.createOption(true), TargetFilterPreset.ANIMAL.createOption(false),
          TargetFilterPreset.VILLAGER.createOption(false), TargetFilterPreset.ARMOR_STAND.createOption(false),
-         TargetFilterPreset.TEAMMATE.createOption(false), TargetFilterPreset.FRIEND.createOption(false),
-         TargetFilterPreset.SHOP.createOption(false), TargetFilterPreset.ANTI_BOT.createOption(false),
+         TargetFilterPreset.TEAMMATE.createOption(false),
+         TargetFilterPreset.SHOP.createOption(false),
          TargetFilterPreset.INVISIBLE.createOption(true), TargetFilterPreset.SLEEPING.createOption(true),
          TargetFilterPreset.DEAD.createOption(true)
       });
