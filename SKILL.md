@@ -386,3 +386,15 @@ ST /actions/runs/<id>/rerun` fixed it. Always read
   `ServerEntityPositionTracker` still needs a
   packet-listener hook, and `MoveUtil` still needs rotation-manager yaw
   integration.
+- **Phase 3 v0.2.3 checkpoint released**: commit `cf39240` → main push run
+  `51735758731` success; annotated tag `v0.2.3` → release run `51735991175`
+  success → Release **`496993418`** `AugustusNextGen v0.2.3`
+  (https://github.com/t86952356-eng/AugustusNextGen/releases/tag/v0.2.3).
+  Assets: `AugustusNextGen-0.2.3.jar` (4,110,881 B),
+  `AugustusNextGen-source-v0.2.3.zip` (4,009,758 B), and `CHANGELOG.md`
+  (6,276 B). Downloaded archives passed ZIP integrity checks; the jar and
+  source archive both report version `0.2.3`, and the released changelog
+  matches the repository. This is a checkpoint, not Phase 3 completion:
+  131/189 counterparts are present, 58 are missing, and 3 extra support
+  files exist. Integration, semantic review, and FCL Android validation
+  remain pending; no behavioral-parity or device-acceptance claim is made.
