@@ -4,6 +4,7 @@ import java.awt.Color;
 import java.util.Optional;
 import net.augustusnextgen.AugustusNextGen;
 import net.augustusnextgen.ClientManagers;
+import net.augustusnextgen.clickgui.newgui.NewGuiScreen;
 import net.augustusnextgen.modules.Categorys;
 import net.augustusnextgen.modules.Module;
 import net.augustusnextgen.settings.BooleanValue;
@@ -98,7 +99,13 @@ public final class BowAimbot extends Module {
       this.lastBlockedStatus = "";
       this.lastBlockedStatusLogMs = 0L;
       this.resetUseRequest();
-      AugustusNextGen.LOGGER.info("[BowAimbot] enabled; hold Use/right mouse with a bow and supported ammunition");
+      // Enabling from NewGUI should immediately return control to the game;
+      // otherwise the module correctly waits forever behind the open screen.
+      if (this.mc.screen instanceof NewGuiScreen) {
+         this.mc.setScreen(null);
+      }
+      AugustusNextGen.LOGGER.info("[BowAimbot] enabled; hold Use/right mouse with a bow");
+      AugustusNextGen.LOGGER.info("[BowAimbot] inventory: {}", this.getInventoryDiagnostic());
    }
 
    @Override
@@ -182,7 +189,8 @@ public final class BowAimbot extends Module {
 
       this.releaseRequested = false;
       if (this.autoShoot.getValue() && this.aimTicks > 1L
-         && ClientManagers.rotationController.isPendingOwner(this) && this.shouldReleaseBow()) {
+         && ClientManagers.rotationController.isPendingOwner(this)
+         && this.hasArrowsInInventory(this.getBowStack()) && this.shouldReleaseBow()) {
          // RotationController invokes onRotationApplied after sending this
          // tick's rotation packet. Deferring the release preserves packet order.
          this.releaseRequested = true;
@@ -236,8 +244,10 @@ public final class BowAimbot extends Module {
       // FCL can deliver a touch right-click without updating KeyMapping.
       // Accept either the key state, the actual GLFW button, or an already
       // active bow. AutoShoot still requires a real charge below.
-      return (this.isUseIntentDown() || this.isUsingBow(player))
-         && this.hasArrowsInInventory(bowStack);
+      // Aiming/rotation must remain available even when ammunition state is
+      // missing or a modded projectile is not recognized. AutoShoot checks
+      // ammunition separately immediately before requesting a release.
+      return this.isUseIntentDown() || this.isUsingBow(player);
    }
 
    /** Polls the native button as a fallback for FCL touch controls. */
@@ -276,7 +286,7 @@ public final class BowAimbot extends Module {
       }
 
       ItemStack bowStack = this.getBowStack();
-      if (!(bowStack.getItem() instanceof BowItem) || !this.hasArrowsInInventory(bowStack)) {
+      if (!(bowStack.getItem() instanceof BowItem)) {
          return;
       }
       InteractionHand hand = this.getBowHand(player);
@@ -328,12 +338,10 @@ public final class BowAimbot extends Module {
       }
       ItemStack bowStack = this.getBowStack();
       if (!(bowStack.getItem() instanceof BowItem)) {
-         return "no bow in main hand or off hand";
+         return "no bow in main hand or off hand; " + this.getInventoryDiagnostic();
       }
-      if (!this.hasArrowsInInventory(bowStack)) {
-         return "no supported ammunition in inventory";
-      }
-      boolean keyDown = this.mc.options.keyUse.isDown();
+      boolean keyDown = this.mc.options != null && this.mc.options.keyUse != null
+         && this.mc.options.keyUse.isDown();
       boolean mouseDown = MouseInputUtil.isButtonDown(GLFW.GLFW_MOUSE_BUTTON_RIGHT);
       if (!keyDown && !mouseDown && !this.isUsingBow(player)) {
          return "hold Use/right mouse; keyUse=false, rightMouse=false";
@@ -344,17 +352,50 @@ public final class BowAimbot extends Module {
 
    private boolean hasArrowsInInventory(ItemStack bowStack) {
       LocalPlayer player = this.mc.player;
-      if (player == null || !(bowStack.getItem() instanceof BowItem bow)) {
+      if (player == null || player.getInventory() == null
+         || !(bowStack.getItem() instanceof BowItem bow)) {
          return false;
       }
-      for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
-         ItemStack stack = player.getInventory().getItem(slot);
-         if (!stack.isEmpty() && (bow.getAllSupportedProjectiles().test(stack)
-            || stack.getItem() instanceof ArrowItem)) {
+      // Inventory contains all compartments in 1.21.11. Keep the explicit
+      // main-list and hand scans as fallbacks for client-side synchronization.
+      if (player.getInventory().contains(stack -> this.isSupportedAmmo(stack, bow))) {
+         return true;
+      }
+      for (ItemStack stack : player.getInventory().getNonEquipmentItems()) {
+         if (this.isSupportedAmmo(stack, bow)) {
             return true;
          }
       }
-      return false;
+      return this.isSupportedAmmo(player.getMainHandItem(), bow)
+         || this.isSupportedAmmo(player.getOffhandItem(), bow);
+   }
+
+   private boolean isSupportedAmmo(ItemStack stack, BowItem bow) {
+      if (stack == null || stack.isEmpty()) {
+         return false;
+      }
+      return stack.getItem() instanceof ArrowItem
+         || bow.getAllSupportedProjectiles() != null && bow.getAllSupportedProjectiles().test(stack);
+   }
+
+   private String getInventoryDiagnostic() {
+      LocalPlayer player = this.mc.player;
+      if (player == null || player.getInventory() == null) {
+         return "inventory unavailable";
+      }
+      int nonEmpty = 0;
+      int arrows = 0;
+      int slots = 0;
+      for (ItemStack stack : player.getInventory().getNonEquipmentItems()) {
+         slots++;
+         if (stack != null && !stack.isEmpty()) {
+            nonEmpty++;
+            if (stack.getItem() instanceof ArrowItem) {
+               arrows += stack.getCount();
+            }
+         }
+      }
+      return "mainSlots=" + slots + ", nonEmpty=" + nonEmpty + ", arrowItems=" + arrows;
    }
 
    private ItemStack getBowStack() {
