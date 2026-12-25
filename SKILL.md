@@ -350,3 +350,14 @@ ST /actions/runs/<id>/rerun` fixed it. Always read
   local build stalls, kill every Gradle process (look for `GradleDaemon` /
   `GradleWrapperMain` in `ps`), delete `caches/fabric-loom/*.lock` and rerun
   with `--no-daemon`; the retry then finished in 18s.
+- **v0.2.2 pipeline verified (2026-12-25)**: commit `0ef55b0` (vanilla font,
+  reflection-free `RenderUtil`, scissor pose fix, per-size font wrappers) →
+  push run `51720237192` success; tag `v0.2.2` → release run `51720462020`
+  success → Release **`496907587`** `AugustusNextGen v0.2.2` with
+  `AugustusNextGen-0.2.2.jar` (115,762 B — smaller than v0.2.1 because the two
+  TTFs are gone), `AugustusNextGen-source-v0.2.2.zip`, `CHANGELOG.md`. The CI
+  jar was downloaded and verified: `version=0.2.2`, loader `>=0.17.3`, no font
+  assets, no `ClientFonts`. Local full `build` was also green after killing a
+  stale Gradle daemon. **FCL Android device test is still pending — do not
+  start Phase 3 until the user confirms the NewGUI opens with RShift without
+  crashing and reports no bug.**
