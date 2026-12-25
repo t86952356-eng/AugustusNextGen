@@ -358,12 +358,25 @@ public final class BowAimbot extends Module {
       }
       // Inventory contains all compartments in 1.21.11. Keep the explicit
       // main-list and hand scans as fallbacks for client-side synchronization.
-      if (player.getInventory().contains(stack -> this.isSupportedAmmo(stack, bow))) {
-         return true;
-      }
-      for (ItemStack stack : player.getInventory().getNonEquipmentItems()) {
-         if (this.isSupportedAmmo(stack, bow)) {
+      try {
+         if (player.getInventory().contains(stack -> this.isSupportedAmmo(stack, bow))) {
             return true;
+         }
+      } catch (Throwable ignored) {
+         // Some client inventory implementations do not support predicates;
+         // continue with the explicit list and hand scans below.
+      }
+      Iterable<ItemStack> mainStacks = null;
+      try {
+         mainStacks = player.getInventory().getNonEquipmentItems();
+      } catch (Throwable ignored) {
+         // Fall through to the hand checks.
+      }
+      if (mainStacks != null) {
+         for (ItemStack stack : mainStacks) {
+            if (this.isSupportedAmmo(stack, bow)) {
+               return true;
+            }
          }
       }
       return this.isSupportedAmmo(player.getMainHandItem(), bow)
@@ -386,12 +399,20 @@ public final class BowAimbot extends Module {
       int nonEmpty = 0;
       int arrows = 0;
       int slots = 0;
-      for (ItemStack stack : player.getInventory().getNonEquipmentItems()) {
-         slots++;
-         if (stack != null && !stack.isEmpty()) {
-            nonEmpty++;
-            if (stack.getItem() instanceof ArrowItem) {
-               arrows += stack.getCount();
+      Iterable<ItemStack> mainStacks = null;
+      try {
+         mainStacks = player.getInventory().getNonEquipmentItems();
+      } catch (Throwable ignored) {
+         return "inventory unavailable";
+      }
+      if (mainStacks != null) {
+         for (ItemStack stack : mainStacks) {
+            slots++;
+            if (stack != null && !stack.isEmpty()) {
+               nonEmpty++;
+               if (stack.getItem() instanceof ArrowItem) {
+                  arrows += stack.getCount();
+               }
             }
          }
       }
