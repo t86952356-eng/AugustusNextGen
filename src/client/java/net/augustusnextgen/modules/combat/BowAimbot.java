@@ -94,6 +94,12 @@ public final class BowAimbot extends Module {
       this.rotationEngine.reset();
    }
 
+   /** Clears module state when a world or local player is replaced. */
+   public void onWorldLoad() {
+      this.clearTarget();
+      this.rotationEngine.reset();
+   }
+
    @Override
    public void onTick() {
       if (!this.canAimBow()) {
@@ -118,7 +124,7 @@ public final class BowAimbot extends Module {
       float yaw;
       float pitch;
       if (this.isNewModeSelected()) {
-         TuplePair result = this.calculateTrajectoryAngles(this.target, this.getBowStack(), 6);
+         TuplePair result = this.calculateTrajectoryAngles(this.target, this.getBowStack(), 4);
          int flightTick = (Integer) result.getFirst();
          if (flightTick == -1) {
             this.aimTicks = 0L;
@@ -135,7 +141,7 @@ public final class BowAimbot extends Module {
       }
 
       Rotation rotation = this.rotationEngine.rotateTowards(
-         yaw, pitch, ClientManagers.rotationController.getRealRotation());
+         yaw, pitch, ClientManagers.rotationController.getPreviousRotation());
       ClientManagers.rotationController.requestRotation(rotation, 4, this);
       this.aimTicks++;
 
@@ -250,15 +256,16 @@ public final class BowAimbot extends Module {
       if (player == null) {
          return new TuplePair(-1, new float[]{0.0F, 0.0F});
       }
-      int maxFlightTicks = Math.max(4, requestedTicks * 2);
-      for (int flightTick = 1; flightTick <= maxFlightTicks; flightTick++) {
+      for (int flightTick = 1; flightTick <= requestedTicks; flightTick++) {
          Vec3 predicted = TrajectoryPredictionUtil.predictTargetPosition(
             player, entity, player.tickCount + flightTick);
-         AABB box = EntityBoundsUtil.getEntityBoundingBoxAt(entity, predicted, true);
+         AABB box = EntityBoundsUtil.getEntityBoundingBoxAt(entity, predicted, false);
          float[] base = this.anglesTo(box.getCenter());
          double[] yawRange = HitboxAngleUtil.getYawRange(player.getEyePosition(), box);
 
-         for (float pitchOffset = 0.15F; pitchOffset < 45.0F; pitchOffset += 0.75F) {
+         // Keep the reference search order: pitch first, then horizontal
+         // brute-force offsets. The first simulated hit wins.
+         for (float pitchOffset = 0.15F; pitchOffset < 60.0F; pitchOffset += 0.2F) {
             for (float horizontal = 0.0F; horizontal < 0.5F; horizontal += 0.1F) {
                if (this.noHorizontalBruteforce.getValue() && horizontal > 0.0F) {
                   continue;
@@ -271,7 +278,7 @@ public final class BowAimbot extends Module {
                   float candidateYaw;
                   if (yawRange.length >= 2 && Double.isFinite(yawRange[0]) && Double.isFinite(yawRange[1])) {
                      candidateYaw = Mth.wrapDegrees((float) HitboxAngleUtil.lerpRange(
-                        yawRange, Mth.clamp(0.5 + horizontal * side, 0.0, 1.0)));
+                        yawRange, 0.5 + horizontal * side));
                   } else {
                      candidateYaw = Mth.wrapDegrees(base[0] + horizontal * side * 90.0F);
                   }
@@ -334,27 +341,22 @@ public final class BowAimbot extends Module {
 
       Rotation requested = ClientManagers.rotationController.getCurrentRotation();
       float difference = Mth.wrapDegrees(requested.yaw - this.mc.player.getYRot());
-      double radians = Math.toRadians(difference);
+      // The reference Default mode rotates in 45-degree sectors; Advanced
+      // keeps the continuous angle. Entity.moveRelative uses this same
+      // x*cos-z*sin / z*cos+x*sin convention for Vec2.x/Vec2.y input.
+      double angle = "Advanced".equals(this.moveFix.getSelectedValue())
+         ? difference : Math.round(difference / 45.0) * 45.0;
+      double radians = Math.toRadians(angle);
       double sin = Math.sin(radians);
       double cos = Math.cos(radians);
-      // Entity.a(float, Vec3) uses x*cos-z*sin and z*cos+x*sin.
-      // Invert that transform to preserve the player's original world input.
-      double correctedX = original.x * cos + original.y * sin;
-      double correctedY = -original.x * sin + original.y * cos;
-
-      if ("Default".equals(this.moveFix.getSelectedValue())) {
-         double length = Math.sqrt(correctedX * correctedX + correctedY * correctedY);
-         if (length > 1.0E-6) {
-            double angle = Math.atan2(correctedY, correctedX);
-            double snapped = Math.round(angle / (Math.PI / 4.0)) * (Math.PI / 4.0);
-            correctedX = Math.cos(snapped) * length;
-            correctedY = Math.sin(snapped) * length;
-         }
-      }
+      double correctedX = original.x * cos - original.y * sin;
+      double correctedY = original.x * sin + original.y * cos;
 
       if (this.moveFixIntave.getValue() && original.y != 0.0F && correctedY * original.y < 0.0) {
          correctedY = 0.0;
       }
+      correctedX = Mth.clamp(correctedX, -1.0, 1.0);
+      correctedY = Mth.clamp(correctedY, -1.0, 1.0);
       return new Vec2((float) correctedX, (float) correctedY);
    }
 }

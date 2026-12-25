@@ -23,6 +23,17 @@ public final class RotationController {
    private int pendingPriority = Integer.MAX_VALUE;
    private Module activeOwner;
    private int activePriority = Integer.MAX_VALUE;
+   private boolean initialized;
+
+   private void ensureInitialized() {
+      if (!this.initialized && this.mc.player != null) {
+         Rotation real = new Rotation(this.mc.player.getYRot(), this.mc.player.getXRot());
+         this.realRotation = real;
+         this.previousRotation = new Rotation(real);
+         this.currentRotation = new Rotation(real);
+         this.initialized = true;
+      }
+   }
 
    public void requestRotation(Rotation rotation, int priority, Module owner) {
       if (rotation == null || owner == null) {
@@ -41,10 +52,13 @@ public final class RotationController {
          this.reset();
          return;
       }
+      this.ensureInitialized();
 
       Rotation real = new Rotation(this.mc.player.getYRot(), this.mc.player.getXRot());
       this.realRotation = real;
-      this.previousRotation = new Rotation(real);
+      // Keep the last dispatched rotation as the starting point for the next
+      // RotationEngine step. The real camera rotation is tracked separately.
+      this.previousRotation = new Rotation(this.currentRotation);
 
       if (this.pendingOwner != null && this.pendingRotation != null && this.mc.player.connection != null) {
          Rotation requested = new Rotation(this.pendingRotation);
@@ -92,6 +106,7 @@ public final class RotationController {
    }
 
    public void reset() {
+      this.initialized = false;
       this.realRotation = new Rotation();
       this.previousRotation = new Rotation();
       this.currentRotation = new Rotation();
@@ -103,14 +118,17 @@ public final class RotationController {
    }
 
    public Rotation getPreviousRotation() {
+      this.ensureInitialized();
       return new Rotation(this.previousRotation);
    }
 
    public Rotation getRealRotation() {
+      this.ensureInitialized();
       return new Rotation(this.realRotation);
    }
 
    public Rotation getCurrentRotation() {
+      this.ensureInitialized();
       return new Rotation(this.currentRotation);
    }
 

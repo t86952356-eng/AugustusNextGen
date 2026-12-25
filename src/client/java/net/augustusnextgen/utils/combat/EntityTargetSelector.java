@@ -116,7 +116,7 @@ public final class EntityTargetSelector implements MC {
 
    public Optional<Entity> findBest() {
       Comparator<Entity> comparator = this.sortKeyExtractor == null
-         ? Comparator.comparingDouble(entity -> 0.0)
+         ? Comparator.<Entity>comparingDouble(entity -> 0.0)
          : Comparator.comparingDouble(this.sortKeyExtractor);
       return this.streamEntities().min(comparator);
    }

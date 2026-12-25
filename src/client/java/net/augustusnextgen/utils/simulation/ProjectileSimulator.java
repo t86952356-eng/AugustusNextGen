@@ -4,6 +4,8 @@ import java.util.Objects;
 import java.util.Optional;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.BowItem;
 import net.minecraft.world.item.ItemStack;
@@ -46,7 +48,9 @@ public final class ProjectileSimulator {
 
       Vec3 direction = Vec3.directionFromRotation(pitch, yaw);
       this.motion = direction.scale(power * 3.0);
-      Vec3 shooterMotion = entity.getDeltaMovement();
+      // Projectile.shootFromRotation uses the shooter's known movement and
+      // suppresses only its vertical component while the shooter is grounded.
+      Vec3 shooterMotion = entity.getKnownMovement();
       this.motion = this.motion.add(
          shooterMotion.x(),
          entity.onGround() ? 0.0 : shooterMotion.y(),
@@ -59,7 +63,8 @@ public final class ProjectileSimulator {
    public int simulateArrowHitTick(int maxTicks, LivingEntity entity, AABB targetBox) {
       Objects.requireNonNull(entity, "entity");
       Objects.requireNonNull(targetBox, "targetBox");
-      if (!this.initialized || this.shooter == null || this.mc.level == null) {
+      if (!this.initialized || this.shooter == null || this.mc.level == null
+         || this.motion.lengthSqr() < 1.0E-8) {
          return NO_HIT;
       }
 
@@ -87,7 +92,8 @@ public final class ProjectileSimulator {
          }
 
          this.position = end;
-         this.motion = this.motion.scale(ARROW_DRAG).add(0.0, -ARROW_GRAVITY, 0.0);
+         boolean inWater = this.mc.level.getFluidState(BlockPos.containing(this.position)).is(FluidTags.WATER);
+         this.motion = this.motion.scale(inWater ? 0.6 : ARROW_DRAG).add(0.0, -ARROW_GRAVITY, 0.0);
          if (this.position.y() < targetBox.minY && this.motion.y() < 0.0) {
             return NO_HIT;
          }

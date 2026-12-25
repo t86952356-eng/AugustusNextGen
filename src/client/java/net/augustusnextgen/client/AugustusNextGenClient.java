@@ -9,6 +9,8 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.minecraft.client.KeyMapping;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.resources.Identifier;
 import org.lwjgl.glfw.GLFW;
 
@@ -23,6 +25,8 @@ public class AugustusNextGenClient implements ClientModInitializer {
 
    /** Key that opens the NewGUI main menu (same key Augustus used). */
    public static KeyMapping newGuiKey;
+   private ClientLevel lastLevel;
+   private LocalPlayer lastPlayer;
 
    @Override
    public void onInitializeClient() {
@@ -43,6 +47,12 @@ public class AugustusNextGenClient implements ClientModInitializer {
       ));
 
       ClientTickEvents.END_CLIENT_TICK.register(client -> {
+         if (client.level != this.lastLevel || client.player != this.lastPlayer) {
+            this.lastLevel = client.level;
+            this.lastPlayer = client.player;
+            ClientManagers.onWorldLoad();
+            EntityPredictionHistory.clear();
+         }
          if (newGuiKey.consumeClick()) {
             net.augustusnextgen.modules.Module module = findNewGui();
             if (module != null) {

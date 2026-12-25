@@ -13,6 +13,15 @@ public final class ClientManagers {
    private ClientManagers() {
    }
 
+   /** Resets gameplay state after a world/player transition. */
+   public static void onWorldLoad() {
+      BowAimbot bowAimbot = moduleManager.get(BowAimbot.class);
+      if (bowAimbot != null) {
+         bowAimbot.onWorldLoad();
+      }
+      rotationController.reset();
+   }
+
    /** Registers every module; called from the client entrypoint. */
    public static void init() {
       moduleManager.register(new NewGUI(), "Opens the Rise style NewGUI click menu (experimental port)");
