@@ -10,6 +10,10 @@ Target utility Java files: **136** (includes support files not in the reference 
 
 Status means that the target file exists and was included in a successful build; it does **not** establish behavioral parity, client integration, or device verification.
 
+Current BowAimbot integration note: `input/MouseInputUtil.java` is present and
+is used by the v0.2.7 FCL touch-use fallback. This is an input integration
+checkpoint, not a claim of device acceptance or complete Phase 3 parity.
+
 | Reference file | Status | Notes |
 | --- | --- | --- |
 | `ActionRateAccumulator.java` | Present / compile-checked | Target file present; included in the latest compileClientJava check. |

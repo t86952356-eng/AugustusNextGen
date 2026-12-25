@@ -1,5 +1,21 @@
 # AugustusNextGen — Release Changelog
 
+## v0.2.7 — FCL touch-use repair for BowAimbot
+
+- Added native right-mouse polling as a fallback when FCL touch controls do
+  not update Minecraft's `keyUse` state.
+- If vanilla does not start the bow from the touch event, BowAimbot makes at
+  most three spaced use requests per press. Releasing Use rearms the request;
+  AutoShoot still requires an actual bow charge and never fires from a
+  synthetic charge state.
+- Supports bow use from either hand and treats the early `ticksUsingItem`
+  state as active while entity flags synchronize.
+- Blocked-state logs now identify the exact missing condition (screen, bow,
+  ammunition, Use/right mouse, or delayed use state).
+- **Verification status**: compile verification is separate from FCL device
+  acceptance. Test with the touch Use button held, then send the `[BowAimbot]`
+  log lines and whether an arrow was released.
+
 ## v0.2.6 — BowAimbot runtime and packet-order repair checkpoint
 
 - Repaired BowAimbot activation so target acquisition and rotation requests can

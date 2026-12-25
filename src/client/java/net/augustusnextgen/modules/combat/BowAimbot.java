@@ -61,6 +61,8 @@ public final class BowAimbot extends Module {
    private boolean wasFullyCharged;
    private boolean releaseRequested;
    private boolean useRequestPending = true;
+   private int useRequestAttempts;
+   private int nextUseRequestTick = -1;
    private int lastTargetId = -1;
    private int lastLoggedTargetId = -1;
    private long lastLoggedRotationTick = -1L;
@@ -95,7 +97,7 @@ public final class BowAimbot extends Module {
       this.lastLoggedRotationTick = -1L;
       this.lastBlockedStatus = "";
       this.lastBlockedStatusLogMs = 0L;
-      this.useRequestPending = true;
+      this.resetUseRequest();
       AugustusNextGen.LOGGER.info("[BowAimbot] enabled; hold Use/right mouse with a bow and supported ammunition");
    }
 
@@ -103,7 +105,7 @@ public final class BowAimbot extends Module {
    public void onDisable() {
       this.stopAiming();
       this.rotationEngine.reset();
-      this.useRequestPending = true;
+      this.resetUseRequest();
       AugustusNextGen.LOGGER.info("[BowAimbot] disabled");
    }
 
@@ -111,7 +113,7 @@ public final class BowAimbot extends Module {
    public void onWorldLoad() {
       this.clearTarget();
       this.rotationEngine.reset();
-      this.useRequestPending = true;
+      this.resetUseRequest();
    }
 
    @Override
@@ -255,16 +257,21 @@ public final class BowAimbot extends Module {
    }
 
    /**
-    * If vanilla did not start the bow from the touch event, make one bounded
-    * use request for this press. This does not repeatedly fire or draw the
-    * bow: a new request is armed only after Use is released.
+    * If vanilla did not start the bow from the touch event, make at most three
+    * spaced use requests for this press. Releasing Use rearms the request;
+    * AutoShoot never uses these requests as a substitute for a real charge.
     */
    private void updateBowUse(LocalPlayer player) {
       if (!this.isUseIntentDown()) {
-         this.useRequestPending = true;
+         this.resetUseRequest();
          return;
       }
-      if (!this.useRequestPending || this.isUsingBow(player) || this.mc.gameMode == null) {
+      if (this.isUsingBow(player)) {
+         this.useRequestPending = false;
+         return;
+      }
+      if (!this.useRequestPending || this.mc.gameMode == null || this.useRequestAttempts >= 3
+         || player.tickCount < this.nextUseRequestTick) {
          return;
       }
 
@@ -277,16 +284,22 @@ public final class BowAimbot extends Module {
          return;
       }
 
-      this.useRequestPending = false;
+      this.useRequestAttempts++;
+      this.nextUseRequestTick = player.tickCount + 10;
       try {
          this.mc.gameMode.useItem(player, hand);
-         AugustusNextGen.LOGGER.info("[BowAimbot] use requested: hand={}, keyUse={}, rightMouse={}",
-            hand, this.mc.options.keyUse.isDown(),
+         AugustusNextGen.LOGGER.info("[BowAimbot] use requested: attempt={}, hand={}, keyUse={}, rightMouse={}",
+            this.useRequestAttempts, hand, this.mc.options.keyUse.isDown(),
             MouseInputUtil.isButtonDown(GLFW.GLFW_MOUSE_BUTTON_RIGHT));
       } catch (Throwable t) {
-         this.useRequestPending = true;
          AugustusNextGen.LOGGER.error("[BowAimbot] could not request bow use", t);
       }
+   }
+
+   private void resetUseRequest() {
+      this.useRequestPending = true;
+      this.useRequestAttempts = 0;
+      this.nextUseRequestTick = -1;
    }
 
    private InteractionHand getBowHand(LocalPlayer player) {

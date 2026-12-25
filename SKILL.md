@@ -441,3 +441,10 @@ ST /actions/runs/<id>/rerun` fixed it. Always read
   enable, target, rotation, and blocked states. Cloud compilation and FCL
   gameplay acceptance are separate gates; do not claim the reported issue is
   fixed until the device reports actual target/rotation/charge behavior.
+- **FCL touch-use repair (v0.2.7)**: BowAimbot now polls the native right
+  mouse button when FCL touch input does not update `keyUse`. If vanilla did
+  not start the bow, it makes at most three spaced use requests per press and
+  rearms only after Use is released. AutoShoot still requires a real bow
+  charge. Blocked logs identify screen, bow, ammunition, input, and delayed
+  use-state causes. A successful cloud build is not FCL acceptance; request
+  the device log and actual arrow/target/rotation result.
