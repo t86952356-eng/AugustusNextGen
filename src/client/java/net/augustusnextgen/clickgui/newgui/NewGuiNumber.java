@@ -129,7 +129,10 @@ public final class NewGuiNumber extends NewGuiValue {
          return true;
       }
 
-      if (this.hoverTrack && button == 0) {
+      boolean overTrack = NewGuiRender.hover(this.trackX - 5.0, this.y - 3.5,
+         110.0, this.height, mouseX, mouseY);
+      if (overTrack && button == 0) {
+         this.hoverTrack = true;
          this.dragging = true;
          double t = (mouseX - this.trackX) / TRACK;
          t = Math.min(1.0, Math.max(0.0, t));

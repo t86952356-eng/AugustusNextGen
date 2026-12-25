@@ -35,10 +35,11 @@ public class PlayerTickSnapshot {
       this.moveForward = move.y;
       this.onGround = player.onGround();
       this.sprinting = player.isSprinting();
-      this.sneaking = player.input != null && player.input.keyPresses.shift();
-      this.jumping = player.input != null && player.input.keyPresses.jump();
+      this.sneaking = player.input != null && player.input.keyPresses != null && player.input.keyPresses.shift();
+      this.jumping = player.input != null && player.input.keyPresses != null && player.input.keyPresses.jump();
       this.ticksExisted = player.tickCount;
-      this.aiMoveSpeed = (float) player.getAttributeValue(Attributes.MOVEMENT_SPEED);
+      this.aiMoveSpeed = player.getAttributes() != null && player.getAttributes().hasAttribute(Attributes.MOVEMENT_SPEED)
+         ? (float) player.getAttributeValue(Attributes.MOVEMENT_SPEED) : 0.0F;
       this.boundingBox = player.getBoundingBox();
    }
 

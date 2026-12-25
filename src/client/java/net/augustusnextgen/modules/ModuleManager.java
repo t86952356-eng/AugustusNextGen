@@ -2,6 +2,7 @@ package net.augustusnextgen.modules;
 
 import java.util.ArrayList;
 import java.util.List;
+import net.augustusnextgen.AugustusNextGen;
 
 /**
  * Lean port of Augustus' ModuleManager: registration + lookup + tick
@@ -57,7 +58,7 @@ public class ModuleManager {
             try {
                module.onTick();
             } catch (Throwable t) {
-               t.printStackTrace();
+               AugustusNextGen.LOGGER.error("Module tick failed: {}", module.getModuleName(), t);
             }
          }
       }

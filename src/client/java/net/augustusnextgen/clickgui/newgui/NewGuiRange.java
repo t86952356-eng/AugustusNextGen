@@ -183,7 +183,10 @@ public final class NewGuiRange extends NewGuiValue {
          return true;
       }
 
-      if (this.hoverTrack && button == 0) {
+      boolean overTrack = NewGuiRender.hover(this.trackX - 5.0, this.y - 3.5,
+         110.0, this.height, mouseX, mouseY);
+      if (overTrack && button == 0) {
+         this.hoverTrack = true;
          double knobMinX = this.trackX + this.smoothMin * TRACK;
          double knobMaxX = this.trackX + this.smoothMax * TRACK;
          if (Math.abs(mouseX - knobMinX) < Math.abs(mouseX - knobMaxX)) {

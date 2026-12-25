@@ -144,4 +144,8 @@ public abstract class Module extends AbstractFeature {
    /** Called every client tick while the module is enabled. */
    public void onTick() {
    }
+
+   /** Called after this module's rotation has been sent by RotationController. */
+   public void onRotationApplied() {
+   }
 }

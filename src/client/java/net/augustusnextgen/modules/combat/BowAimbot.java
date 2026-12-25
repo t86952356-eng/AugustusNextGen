@@ -2,6 +2,7 @@ package net.augustusnextgen.modules.combat;
 
 import java.awt.Color;
 import java.util.Optional;
+import net.augustusnextgen.AugustusNextGen;
 import net.augustusnextgen.ClientManagers;
 import net.augustusnextgen.modules.Categorys;
 import net.augustusnextgen.modules.Module;
@@ -55,7 +56,12 @@ public final class BowAimbot extends Module {
    private long aimTicks;
    private boolean hasValidTrajectory;
    private boolean wasFullyCharged;
+   private boolean releaseRequested;
    private int lastTargetId = -1;
+   private int lastLoggedTargetId = -1;
+   private long lastLoggedRotationTick = -1L;
+   private String lastBlockedStatus = "";
+   private long lastBlockedStatusLogMs;
 
    public BowAimbot() {
       super("BowAimbot", "BogenZiehlhilfe", new Color(12, 219, 77), Categorys.COMBAT);
@@ -81,12 +87,18 @@ public final class BowAimbot extends Module {
    public void onEnable() {
       this.stopAiming();
       this.rotationEngine.reset();
+      this.lastLoggedTargetId = -1;
+      this.lastLoggedRotationTick = -1L;
+      this.lastBlockedStatus = "";
+      this.lastBlockedStatusLogMs = 0L;
+      AugustusNextGen.LOGGER.info("[BowAimbot] enabled; hold Use with a bow and supported ammunition");
    }
 
    @Override
    public void onDisable() {
       this.stopAiming();
       this.rotationEngine.reset();
+      AugustusNextGen.LOGGER.info("[BowAimbot] disabled");
    }
 
    /** Clears module state when a world or local player is replaced. */
@@ -98,6 +110,7 @@ public final class BowAimbot extends Module {
    @Override
    public void onTick() {
       if (!this.canAimBow()) {
+         this.logBlockedStatus("waiting for a closed screen, held Use, a bow, and supported ammunition");
          this.stopAiming();
          return;
       }
@@ -108,13 +121,21 @@ public final class BowAimbot extends Module {
       this.hasValidTrajectory = false;
       this.target = this.findTarget();
       if (this.target == null) {
+         this.logBlockedStatus("no valid target in FOV with line of sight");
          this.stopAiming();
          return;
       }
       if (this.target.getId() != this.lastTargetId) {
          this.lastTargetId = this.target.getId();
+         this.lastLoggedRotationTick = -1L;
          this.rotationEngine.reset();
       }
+      if (this.target.getId() != this.lastLoggedTargetId) {
+         this.lastLoggedTargetId = this.target.getId();
+         AugustusNextGen.LOGGER.info("[BowAimbot] target acquired: id={}, name={}",
+            this.target.getId(), this.target.getName().getString());
+      }
+      this.lastBlockedStatus = "";
 
       float yaw;
       float pitch;
@@ -122,6 +143,7 @@ public final class BowAimbot extends Module {
          TuplePair result = this.calculateTrajectoryAngles(this.target, this.getBowStack(), 4);
          int flightTick = (Integer) result.getFirst();
          if (flightTick == -1) {
+            this.logBlockedStatus("no simulated arrow trajectory to the target");
             this.stopAiming();
             return;
          }
@@ -139,14 +161,34 @@ public final class BowAimbot extends Module {
          yaw, pitch, ClientManagers.rotationController.getPreviousRotation());
       ClientManagers.rotationController.requestRotation(rotation, 4, this);
       this.aimTicks++;
-
-      if (this.autoShoot.getValue() && this.aimTicks > 1L
-         && ClientManagers.rotationController.isOwnedBy(this) && this.shouldReleaseBow()) {
-         if (this.mc.gameMode != null) {
-            this.mc.gameMode.releaseUsingItem(player);
-         }
-         this.wasFullyCharged = false;
+      if (this.lastLoggedRotationTick < 0L
+         || this.mc.player.tickCount - this.lastLoggedRotationTick >= 20) {
+         this.lastLoggedRotationTick = this.mc.player.tickCount;
+         AugustusNextGen.LOGGER.info("[BowAimbot] rotation requested: target={}, yaw={}, pitch={}",
+            this.target.getId(), rotation.yaw, rotation.pitch);
       }
+
+      this.releaseRequested = false;
+      if (this.autoShoot.getValue() && this.aimTicks > 1L
+         && ClientManagers.rotationController.isPendingOwner(this) && this.shouldReleaseBow()) {
+         // RotationController invokes onRotationApplied after sending this
+         // tick's rotation packet. Deferring the release preserves packet order.
+         this.releaseRequested = true;
+      }
+   }
+
+   @Override
+   public void onRotationApplied() {
+      if (!this.releaseRequested) {
+         return;
+      }
+      this.releaseRequested = false;
+      if (!ClientManagers.rotationController.isOwnedBy(this) || this.mc.player == null
+         || this.mc.gameMode == null) {
+         return;
+      }
+      this.mc.gameMode.releaseUsingItem(this.mc.player);
+      this.wasFullyCharged = false;
    }
 
    public LivingEntity getTarget() {
@@ -170,19 +212,32 @@ public final class BowAimbot extends Module {
 
    private boolean canAimBow() {
       LocalPlayer player = this.mc.player;
-      return player != null && this.mc.level != null && this.mc.screen == null
-         && this.mc.options.keyUse.isDown() && player.isUsingItem()
-         && player.getUseItem().getItem() instanceof BowItem && this.hasArrowsInInventory();
+      if (player == null || this.mc.level == null || this.mc.screen != null) {
+         return false;
+      }
+
+      ItemStack bowStack = this.getBowStack();
+      if (!(bowStack.getItem() instanceof BowItem)) {
+         return false;
+      }
+
+      // Some servers/FCL builds do not synchronize isUsingItem() immediately
+      // after the client starts drawing a bow. The pressed Use key is enough
+      // to acquire a target and request rotations; AutoShoot still requires an
+      // actual bow charge in shouldReleaseBow().
+      boolean usingBow = player.isUsingItem() && player.getUseItem().getItem() instanceof BowItem;
+      return (this.mc.options.keyUse.isDown() || usingBow) && this.hasArrowsInInventory(bowStack);
    }
 
-   private boolean hasArrowsInInventory() {
+   private boolean hasArrowsInInventory(ItemStack bowStack) {
       LocalPlayer player = this.mc.player;
-      if (player == null) {
+      if (player == null || !(bowStack.getItem() instanceof BowItem bow)) {
          return false;
       }
       for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
          ItemStack stack = player.getInventory().getItem(slot);
-         if (!stack.isEmpty() && stack.getItem() instanceof ArrowItem) {
+         if (!stack.isEmpty() && (bow.getAllSupportedProjectiles().test(stack)
+            || stack.getItem() instanceof ArrowItem)) {
             return true;
          }
       }
@@ -198,7 +253,12 @@ public final class BowAimbot extends Module {
       if (using.getItem() instanceof BowItem) {
          return using;
       }
-      return player.getMainHandItem();
+      ItemStack mainHand = player.getMainHandItem();
+      if (mainHand.getItem() instanceof BowItem) {
+         return mainHand;
+      }
+      ItemStack offHand = player.getOffhandItem();
+      return offHand.getItem() instanceof BowItem ? offHand : ItemStack.EMPTY;
    }
 
    private boolean shouldReleaseBow() {
@@ -206,8 +266,8 @@ public final class BowAimbot extends Module {
          return false;
       }
       LocalPlayer player = this.mc.player;
-      ItemStack stack = this.getBowStack();
-      if (player == null || !(stack.getItem() instanceof BowItem bow)) {
+      if (player == null || !player.isUsingItem()
+         || !(player.getUseItem().getItem() instanceof BowItem bow)) {
          this.wasFullyCharged = false;
          return false;
       }
@@ -306,12 +366,24 @@ public final class BowAimbot extends Module {
       return "New".equals(this.mode.getSelectedValue());
    }
 
+   private void logBlockedStatus(String status) {
+      long now = System.currentTimeMillis();
+      if (!status.equals(this.lastBlockedStatus) || now - this.lastBlockedStatusLogMs >= 2000L) {
+         this.lastBlockedStatus = status;
+         this.lastBlockedStatusLogMs = now;
+         AugustusNextGen.LOGGER.info("[BowAimbot] {}", status);
+      }
+   }
+
    private void clearTarget() {
       this.target = null;
       this.aimTicks = 0L;
       this.hasValidTrajectory = false;
       this.wasFullyCharged = false;
+      this.releaseRequested = false;
       this.lastTargetId = -1;
+      this.lastLoggedTargetId = -1;
+      this.lastLoggedRotationTick = -1L;
       this.targetSelection.setCurrentTarget(null);
    }
 

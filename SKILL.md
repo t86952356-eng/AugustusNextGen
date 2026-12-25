@@ -432,3 +432,12 @@ ST /actions/runs/<id>/rerun` fixed it. Always read
   behavior has been verified. Publish each subsequent fix/update as a new
   Release and request concrete in-game/FCL reports rather than claiming parity
   from builds or file presence.
+- **BowAimbot runtime repair checkpoint (v0.2.6)**: the user reported that the
+  module and settings were visible but produced no targets, rotations, or
+  gameplay behavior. The repair isolates prediction failures before module
+  dispatch, makes bow/use and ammunition gating tolerant of delayed client
+  synchronization, defers AutoShoot release until after the rotation packet,
+  and repairs NewGUI mouse/slider hit-testing. Added throttled diagnostics for
+  enable, target, rotation, and blocked states. Cloud compilation and FCL
+  gameplay acceptance are separate gates; do not claim the reported issue is
+  fixed until the device reports actual target/rotation/charge behavior.

@@ -1,5 +1,25 @@
 # AugustusNextGen — Release Changelog
 
+## v0.2.6 — BowAimbot runtime and packet-order repair checkpoint
+
+- Repaired BowAimbot activation so target acquisition and rotation requests can
+  proceed when the Use key is held even if the client has not yet synchronized
+  `isUsingItem()`. AutoShoot still requires an actual bow charge.
+- Added bow support for either hand and for every projectile supported by the
+  bow. New-mode trajectory previews use full charge only while no real bow
+  charge is active; they do not bypass the AutoShoot charge requirement.
+- Isolated entity-prediction failures so one bad entity cannot prevent module
+  ticks or rotation dispatch. Prediction now handles missing movement-speed
+  attributes and absent input key state safely.
+- Fixed AutoShoot packet ordering: the release request is deferred until after
+  the current rotation packet is sent, through `Module.onRotationApplied()`.
+- Repaired NewGUI mouse-context and slider hit-testing, and added throttled
+  BowAimbot enable/target/rotation/blocked-state diagnostics to the client log.
+- **Verification status**: the GitHub Actions build is the compile/release gate.
+  This is not an FCL gameplay acceptance claim; test target acquisition,
+  rotation packets, bow charge/release, and MoveFix on the device and report
+  the concrete log/state result.
+
 ## v0.2.5 — BowAimbot modern-functional test module
 
 - Added a Minecraft 1.21.11 `BowAimbot` module draft with Old/New modes,

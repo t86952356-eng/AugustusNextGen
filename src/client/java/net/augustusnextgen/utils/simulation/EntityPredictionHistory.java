@@ -1,7 +1,9 @@
 package net.augustusnextgen.utils.simulation;
 
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import net.augustusnextgen.AugustusNextGen;
 import net.augustusnextgen.utils.rotation.EntityBoundsUtil;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -13,6 +15,7 @@ import net.minecraft.world.phys.Vec3;
 /** Registry and tick synchronization for {@link EntityPredictionState}. */
 public final class EntityPredictionHistory {
    private static final Map<Integer, EntityPredictionState> STATES = new ConcurrentHashMap<>();
+   private static final Set<Integer> FAILED_ENTITIES = ConcurrentHashMap.newKeySet();
 
    private EntityPredictionHistory() {
    }
@@ -35,11 +38,29 @@ public final class EntityPredictionHistory {
       }
       for (Entity entity : minecraft.level.entitiesForRendering()) {
          if (entity != minecraft.player) {
-            record(entity);
+            try {
+               record(entity);
+               FAILED_ENTITIES.remove(entity.getId());
+            } catch (Throwable t) {
+               logPredictionFailure(entity, t);
+            }
          }
       }
       if (minecraft.player != null) {
-         recordPlayer(minecraft.player);
+         try {
+            recordPlayer(minecraft.player);
+            FAILED_ENTITIES.remove(minecraft.player.getId());
+         } catch (Throwable t) {
+            logPredictionFailure(minecraft.player, t);
+         }
+      }
+   }
+
+   private static void logPredictionFailure(Entity entity, Throwable failure) {
+      // Keep trying on later ticks, but do not flood the Android/FCL log with
+      // the same broken entity every frame.
+      if (FAILED_ENTITIES.add(entity.getId())) {
+         AugustusNextGen.LOGGER.error("Entity prediction record failed for entity id={}", entity.getId(), failure);
       }
    }
 
@@ -82,23 +103,28 @@ public final class EntityPredictionHistory {
          state.jumpMovementFactor = living.getSpeed();
          state.jumpUpwardsMotion = living.getJumpBoostPower();
          state.aiMoveSpeed = living.getSpeed();
-         state.baseMoveSpeed = (float) living.getAttributeValue(Attributes.MOVEMENT_SPEED);
+         state.baseMoveSpeed = getMovementSpeed(living);
          state.isDead = living.isDeadOrDying();
          if (entity instanceof LocalPlayer player) {
             state.moveForward = player.input == null ? 0.0F : player.input.getMoveVector().y;
             state.moveStrafe = player.input == null ? 0.0F : player.input.getMoveVector().x;
-            state.rawMoveForward = player.input == null ? 0.0F
+            state.rawMoveForward = player.input == null || player.input.keyPresses == null ? 0.0F
                : (player.input.keyPresses.forward() ? 1.0F : 0.0F) - (player.input.keyPresses.backward() ? 1.0F : 0.0F);
-            state.rawMoveStrafe = player.input == null ? 0.0F
+            state.rawMoveStrafe = player.input == null || player.input.keyPresses == null ? 0.0F
                : (player.input.keyPresses.right() ? 1.0F : 0.0F) - (player.input.keyPresses.left() ? 1.0F : 0.0F);
-            state.sneak = player.input != null && player.input.keyPresses.shift();
-            state.jump = player.input != null && player.input.keyPresses.jump();
+            state.sneak = player.input != null && player.input.keyPresses != null && player.input.keyPresses.shift();
+            state.jump = player.input != null && player.input.keyPresses != null && player.input.keyPresses.jump();
          }
       }
       state.positionHistory.add(position);
       if (entity instanceof LivingEntity && entity.tickCount > 5 && state.positionHistory.size() >= 3) {
          state.motionSnapshotHistory.add(new EntityMotionSnapshot((LivingEntity) entity));
       }
+   }
+
+   private static float getMovementSpeed(LivingEntity living) {
+      return living.getAttributes() != null && living.getAttributes().hasAttribute(Attributes.MOVEMENT_SPEED)
+         ? (float) living.getAttributeValue(Attributes.MOVEMENT_SPEED) : 0.0F;
    }
 
    public static void recordPlayer(LocalPlayer player) {
@@ -132,5 +158,6 @@ public final class EntityPredictionHistory {
 
    public static void clear() {
       STATES.clear();
+      FAILED_ENTITIES.clear();
    }
 }

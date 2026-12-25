@@ -604,6 +604,10 @@ public class NewGuiScreen extends Screen {
       double[] base = this.toBase((double)mouseX, (double)mouseY);
       double bx = base[0];
       double by = base[1];
+      // Components use the shared context for hover tests. Update it from the
+      // actual event instead of relying on the previous rendered frame.
+      NewGuiContext.mouseX = bx;
+      NewGuiContext.mouseY = by;
 
       boolean overPanel = NewGuiRender.hover(this.panelX, this.panelY, PANEL_W, PANEL_H, bx, by);
 

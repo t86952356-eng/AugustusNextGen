@@ -60,10 +60,25 @@ public class AugustusNextGenClient implements ClientModInitializer {
             }
          }
          if (client.level != null) {
-            EntityPredictionHistory.tick(client);
+            try {
+               EntityPredictionHistory.tick(client);
+            } catch (Throwable t) {
+               // Prediction is an aid, not a prerequisite for module ticking or
+               // rotation packets. A bad entity must not disable BowAimbot.
+               AugustusNextGen.LOGGER.error("Entity prediction tick failed", t);
+            }
          }
-         ClientManagers.moduleManager.onTick();
-         ClientManagers.rotationController.applyPendingRotation();
+         try {
+            ClientManagers.moduleManager.onTick();
+         } catch (Throwable t) {
+            AugustusNextGen.LOGGER.error("Module dispatch failed", t);
+         } finally {
+            try {
+               ClientManagers.rotationController.applyPendingRotation();
+            } catch (Throwable t) {
+               AugustusNextGen.LOGGER.error("Rotation dispatch failed", t);
+            }
+         }
          if (client.level == null || client.player == null) {
             EntityPredictionHistory.clear();
             ClientManagers.rotationController.reset();

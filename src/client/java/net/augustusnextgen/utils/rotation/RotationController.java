@@ -1,5 +1,6 @@
 package net.augustusnextgen.utils.rotation;
 
+import net.augustusnextgen.AugustusNextGen;
 import net.augustusnextgen.modules.Module;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
@@ -70,6 +71,15 @@ public final class RotationController {
          this.rotationOwner = this.pendingOwner;
          this.rotationOverridden = true;
          this.sendRotation(requested);
+         // Modules that release an item in the same tick must do so after the
+         // rotation packet, otherwise the server processes the release with
+         // the previous rotation.
+         try {
+            this.activeOwner.onRotationApplied();
+         } catch (Throwable t) {
+            AugustusNextGen.LOGGER.error("Rotation-applied callback failed: {}",
+               this.activeOwner.getModuleName(), t);
+         }
       } else {
          // A position-only vanilla packet does not restore the camera rotation.
          // Keep the last dispatched rotation until this owner releases it, but

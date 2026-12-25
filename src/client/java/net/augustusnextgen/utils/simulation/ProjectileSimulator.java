@@ -38,7 +38,11 @@ public final class ProjectileSimulator {
       this.itemStack = Objects.requireNonNull(stack, "stack");
 
       float power = 1.0F;
-      if (entity instanceof LocalPlayer player && stack.getItem() instanceof BowItem bow) {
+      if (entity instanceof LocalPlayer player && stack.getItem() instanceof BowItem bow
+         && player.isUsingItem() && player.getUseItem().getItem() instanceof BowItem) {
+         // While the client has not confirmed the use state yet, aim using a
+         // full-charge preview. Once charging starts, use the real charge so
+         // the simulated trajectory follows the arrow that will be fired.
          power = bow.getPowerForTime(player.getTicksUsingItem());
       }
       double yawRadians = Math.toRadians(yaw);
