@@ -52,6 +52,44 @@ public class BezierCurve2D {
       this.stationary = false;
    }
 
+   /**
+    * Reference {@code RotationUtil.createBezierCurve(yaw, pitch, yaw2, pitch2,
+    * segments, controlScale, maxOrthogonal, duplicateEnd)}: a quadratic curve
+    * between the two rotations with a perpendicular control point jittered by
+    * controlScale/maxOrthogonal. Ported 1:1 (Vec2d math is identical).
+    */
+   public static BezierCurve2D createBezierCurve(double fromYaw, double fromPitch, double toYaw, double toPitch,
+      int segments, double controlScale, double maxOrthogonal, boolean duplicateEnd) {
+      Vec2d from = new Vec2d(Mth.wrapDegrees(fromYaw), Mth.clamp(fromPitch, -90.0, 90.0));
+      Vec2d delta = new Vec2d(EntityBoundsUtil.getShortestSignedAngleDelta(from.x, Mth.wrapDegrees(toYaw)), toPitch - from.y);
+      Vec2d perpendicular = delta.perpendicular();
+      if (delta.length() == 0.0) {
+         perpendicular = delta;
+      }
+      perpendicular = perpendicular.normalize();
+      if (!Double.isFinite(perpendicular.x) || !Double.isFinite(perpendicular.y)) {
+         perpendicular = new Vec2d(0.0, 0.0);
+      }
+      double anchor = java.util.concurrent.ThreadLocalRandom.current().nextDouble(0.4, 0.6);
+      double orthogonal = Mth.clamp(
+         java.util.concurrent.ThreadLocalRandom.current().nextDouble(-1.0, 1.0) * delta.length() * controlScale,
+         -maxOrthogonal, maxOrthogonal);
+      Vec2d control = delta.scale(anchor).add(perpendicular.scale(orthogonal));
+      if (perpendicular.length() == 0.0) {
+         control = new Vec2d(0.0, 0.0);
+      }
+      BezierCurve2D curve = new BezierCurve2D();
+      curve.controlPoints.add(from);
+      curve.controlPoints.add(control.add(from));
+      curve.controlPoints.add(delta.add(from));
+      if (duplicateEnd) {
+         curve.controlPoints.add(delta.add(from));
+      }
+      curve.setProgress(1.0 / (double) (segments + 1));
+      curve.durationTicks = segments;
+      return curve;
+   }
+
    public double getProgress() {
       return this.progress;
    }

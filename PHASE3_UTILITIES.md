@@ -4,8 +4,8 @@ Reference: `net/augustus/utils` in `t86952356-eng/Augustus`.
 Target: `net/augustusnextgen/utils` in `AugustusNextGen`.
 
 Total reference files: **189**.
-Present target counterparts: **133**.
-Missing reference files: **56**.
+Present target counterparts: **137**.
+Missing reference files: **52**.
 Target utility Java files: **136** (includes support files not in the reference inventory).
 
 Status means that the target file exists and was included in a successful build; it does **not** establish behavioral parity, client integration, or device verification.
@@ -129,7 +129,7 @@ compact functional counterparts, not a claim of complete KillAura parity.
 | `player/ContainerSlotQuery.java` | Present / compile-checked | Target file present; included in the latest compileClientJava check. |
 | `player/ContainerUtil.java` | Pending | Minecraft 1.8.9 API: net.minecraft.util.IChatComponent, net.minecraft.client.gui.ScaledResolution, net.minecraft.client.gui.inventory.GuiChest ...; Augustus dependency: net.augustus.Augustus, net.augustus.settings.AbstractListSetting, net.augustus.settings.StringListSetting; External dependency: com.google.gson.JsonObject |
 | `player/InventoryUtil.java` | Pending | Minecraft 1.8.9 API: net.minecraft.block.Block, net.minecraft.block.material.MapColor, net.minecraft.block.material.Material ...; Augustus dependency: net.augustus.Augustus, net.augustus.ClientManagers, net.augustus.settings.options.InvManagerActionOption; External dependency: com.google.common.collect.Lists, it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap |
-| `player/PlayerUtil.java` | Pending | Minecraft 1.8.9 API: net.minecraft.util.MovingObjectPosition, net.minecraft.world.WorldSettings, net.minecraft.block.Block ...; Augustus dependency: net.augustus.events.AttackSlowdownStage, net.augustus.events.EventAttackSlowdown, net.augustus.events.EventMove ...; External dependency: de.florianmichael.dietrichevents2.StateTypes |
+| `player/PlayerUtil.java` | Present | Minecraft 1.8.9 API: net.minecraft.util.MovingObjectPosition, net.minecraft.world.WorldSettings, net.minecraft.block.Block ...; Augustus dependency: net.augustus.events.AttackSlowdownStage, net.augustus.events.EventAttackSlowdown, net.augustus.events.EventMove ...; External dependency: de.florianmichael.dietrichevents2.StateTypes |
 | `player/ScheduledSlotSwitch.java` | Present / compile-checked | Target file present; included in the latest compileClientJava check. |
 | `player/SilentSlotManager.java` | Present / compile-checked | Target file present; included in the latest compileClientJava check. |
 | `prediction/DoubleMatrixMath.java` | Present / compile-checked | Target file present; included in the latest compileClientJava check. |
@@ -169,7 +169,7 @@ compact functional counterparts, not a claim of complete KillAura parity.
 | `rotation/MoveFixMode.java` | Present / compile-checked | Target file present; included in the latest compileClientJava check. |
 | `rotation/NoisyBoxAimTracker.java` | Present / compile-checked | Target file present; included in the latest compileClientJava check. |
 | `rotation/PredictiveAimSolver.java` | Pending | Minecraft 1.8.9 API: net.minecraft.client.entity.EntityPlayerSP, net.minecraft.entity.EntityLivingBase, net.minecraft.util.AxisAlignedBB ...; Augustus dependency: net.augustus.ClientManagers, net.augustus.events.EventMoveInput, net.augustus.events.MoveInputStage |
-| `rotation/RayCastUtil.java` | Pending | Minecraft 1.8.9 API: net.minecraft.entity.Entity, net.minecraft.entity.EntityLivingBase, net.minecraft.entity.item.EntityItemFrame ...; External dependency: com.google.common.base.Predicate, com.google.common.base.Predicates |
+| `rotation/RayCastUtil.java` | Present | Minecraft 1.8.9 API: net.minecraft.entity.Entity, net.minecraft.entity.EntityLivingBase, net.minecraft.entity.item.EntityItemFrame ...; External dependency: com.google.common.base.Predicate, com.google.common.base.Predicates |
 | `rotation/RayTraceUtil.java` | Pending | Minecraft 1.8.9 API: net.minecraft.block.Block, net.minecraft.entity.Entity, net.minecraft.entity.EntityLivingBase ...; External dependency: com.google.common.base.Predicates |
 | `rotation/Rotation.java` | Present / compile-checked | Target file present; included in the latest compileClientJava check. |
 | `rotation/RotationController.java` | Pending | Minecraft 1.8.9 API: net.minecraft.util.MathHelper; Augustus dependency: net.augustus.Augustus, net.augustus.ClientManagers, net.augustus.modules.Module |
@@ -182,7 +182,7 @@ compact functional counterparts, not a claim of complete KillAura parity.
 | `rotation/RotationPatternData.java` | Present / compile-checked | Target file present; included in the latest compileClientJava check. |
 | `rotation/RotationPatternManager.java` | Present / compile-checked | Pattern loader present; default pattern resources are absent from the checked reference tree. |
 | `rotation/RotationSilenceController.java` | Pending | Augustus dependency: net.augustus.modules.modes.killaura.unoise3.UNoise3SettingContext, net.augustus.settings.RandomizedRangeSettings, net.augustus.settings.SettingVisibilityCondition ... |
-| `rotation/RotationUtil.java` | Pending | Minecraft 1.8.9 API: net.minecraft.client.entity.EntityPlayerSP, net.minecraft.entity.Entity, net.minecraft.entity.EntityLivingBase ...; Augustus dependency: net.augustus.Augustus, net.augustus.ClientManagers, net.augustus.ai.AiRotationPredictor ... |
+| `rotation/RotationUtil.java` | Present | Minecraft 1.8.9 API: net.minecraft.client.entity.EntityPlayerSP, net.minecraft.entity.Entity, net.minecraft.entity.EntityLivingBase ...; Augustus dependency: net.augustus.Augustus, net.augustus.ClientManagers, net.augustus.ai.AiRotationPredictor ... |
 | `rotation/TargetPositionTracker.java` | Present / compile-checked | Target file present; included in the latest compileClientJava check. |
 | `rotation/TargetTrajectoryPredictor.java` | Pending | Minecraft 1.8.9 API: net.minecraft.client.entity.EntityPlayerSP, net.minecraft.entity.EntityLivingBase, net.minecraft.util.AxisAlignedBB ... |
 | `rotation/YawPitchHelper.java` | Pending | Minecraft 1.8.9 API: net.minecraft.entity.player.EntityPlayer; Augustus dependency: net.augustus.Augustus, net.augustus.ClientManagers |
@@ -209,7 +209,7 @@ compact functional counterparts, not a claim of complete KillAura parity.
 | `target/TargetPriorityMetrics.java` | Pending | Minecraft 1.8.9 API: net.minecraft.entity.Entity, net.minecraft.entity.EntityLivingBase; Augustus dependency: net.augustus.Augustus |
 | `target/TargetSortEvaluator.java` | Present / compile-checked | Target file present; included in the latest compileClientJava check. |
 | `text/StringTrieNode.java` | Present / compile-checked | Target file present; included in the latest compileClientJava check. |
-| `world/BlockUtil.java` | Pending | Minecraft 1.8.9 API: net.minecraft.block.Block, net.minecraft.block.BlockAir, net.minecraft.block.BlockAnvil ...; Augustus dependency: net.augustus.Augustus |
+| `world/BlockUtil.java` | Present | Minecraft 1.8.9 API: net.minecraft.block.Block, net.minecraft.block.BlockAir, net.minecraft.block.BlockAnvil ...; Augustus dependency: net.augustus.Augustus |
 
 ## Additional support files
 
@@ -231,3 +231,16 @@ compact functional counterparts, not a claim of complete KillAura parity.
 - Phase 2 is complete and accepted; Phase 3 remains in progress.
 - The external prediction history/state/snapshot layer and the translated movement predictor are compile-checked.
 - Remaining reference files and integration work are listed as pending above.
+
+## Scaffold milestone additions (v0.3.0)
+
+Scaffold-driven additions beyond the plain util inventory (new files, no
+direct 1.8.9 counterpart name): `utils/player/PlayerInputBridge.java`,
+`utils/player/ClickControl.java`, `utils/player/SafeWalkBridge.java`,
+`utils/player/SprintBridge.java`, `modules/world/Scaffold.java`,
+`modules/world/scaffold/*` (BlockPlacementData, ScaffoldRaycastResult,
+ScaffoldPlaceCondition, BridgeClickController,
+Intave14TimeBlockPlaceCheck), plus `BezierCurve2D.createBezierCurve`
+(support file). These implement the reference Scaffold event behavior
+(EventMoveInput/EventClick/EventSafeWalk/EventSprint/EventMotion) on the
+modern LocalPlayer/Minecraft hooks.

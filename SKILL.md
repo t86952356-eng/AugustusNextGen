@@ -209,8 +209,8 @@ its own `SKILL.md` documents the 1.8.9 systems).
 | --- | --- | --- |
 | 1 | Fabric mod skeleton for 1.21.11 (this file, cloud build, release pipeline) | **DONE** (v0.1.0) |
 | 2 | **NewGUI as the main menu** of the client, opened with **RShift** — ported **as-is**: experimental, no visual polish; a new modern theme system comes later (user decision) | **DONE (v0.2.0), crash fixes in v0.2.2** (vanilla font, reflection-free rendering) — cloud green; confirmed on FCL Android |
-| 3 | Core building blocks extracted from Augustus: **Rotation**, **PlaceBlock**, **Clicker**, **Switch**, plus **ALL** utility packages — **MoveUtil, TargetUtil, InventoryUtil and the rest, ported in full** (user decision: no utility may be left out, they are essential) | **IN PROGRESS** — 131/189 reference counterparts present, 58 pending; external prediction layer compile-checked; no Phase 3 release acceptance |
-| 4 | **Scaffold module — complete** (all its settings) for an end-to-end test of the result | pending |
+| 3 | Core building blocks extracted from Augustus: **Rotation**, **PlaceBlock**, **Clicker**, **Switch**, plus **ALL** utility packages — **MoveUtil, TargetUtil, InventoryUtil and the rest, ported in full** (user decision: no utility may be left out, they are essential) | **IN PROGRESS** — 137/189 reference counterparts present (RotationUtil/RayCastUtil/BlockUtil/PlayerUtil added by the Scaffold task), 52 pending; no Phase 3 release acceptance |
+| 4 | **Scaffold module — complete** (all its settings) for an end-to-end test of the result | **IN PROGRESS** (v0.3.0) — settings/rotation/placement/movement/sneak/sprint/safewalk/tower core ported (see Scaffold task notes); Timer, JumpSprint omni boost, hide-sneak-animation, ESP/HUD visuals and the full FastBridge/Telly/SameY motion machines deferred; no FCL acceptance yet |
 
 Notes for extraction tasks:
 
@@ -456,3 +456,61 @@ ST /actions/runs/<id>/rerun` fixed it. Always read
   the screen. Added compact KillAura plus HysteresisRangeTracker, registered
   both in ClientManagers and world reset, and connected them to the shared
   target/rotation systems. Cloud compilation is not device acceptance.
+
+- **Scaffold task (v0.3.0) — architecture and parity notes**:
+  - The 16 reference events collapse into three hooks on the NextGen
+    architecture: `Module.onTick` (END_CLIENT_TICK — block search +
+    rotation request + input/sprint/safewalk bridges), `onRotationApplied`
+    (click gating + placement after the movement packet), and direct
+    delta-movement tweaks. The original click path (EventClick +
+    `mc.objectMouseOver` override via onRayCast) is replaced by placing from
+    the module's own raytraced `BlockHitResult` through vanilla
+    `MultiPlayerGameMode.useItemOn`; vanilla clicks are suppressed with a
+    `MinecraftMixin` (startUseItem/startAttack HEAD) — the equivalent of
+    EventClick cancel + blockAllClicks.
+  - **1.21.11 API discoveries (from decompiled sources, vineflower on the
+    loom cache)**: `ResourceLocation` is named `Identifier`
+    (`net.minecraft.resources.Identifier.parse`) in 1.21.11;
+    `MobEffects.MOVEMENT_SPEED` is `MobEffects.SPEED` (a `Holder<MobEffect>`);
+    the mouse GCD grid is `0.15*(sens*0.6+0.2)^3*8` degrees on both axes
+    (`MouseHandler.turnPlayer` + `Entity.turn` ×0.15 — same grid as 1.8.9);
+    the modern sneak edge-clip lives in `Player.maybeBackOffFromEdge` gated
+    by `isStayingOnGroundSurface()` (= `isShiftKeyDown()` =
+    `input.keyPresses.shift()`), so a `PlayerMixin` on that boolean is the
+    exact SafeWalk/RemoveSneakStop equivalent; forcing
+    `player.input.keyPresses` drives sneak packets
+    (`ServerboundPlayerInputPacket` in `LocalPlayer.tick` line ~230), pose,
+    edge protection and the sneak slowdown in one place;
+    `LivingEntity.jumpFromGround()` is the modern `thePlayer.jump()` and its
+    sprint boost is forward-only (the reference JumpSprint omni boost needs a
+    mixin — deferred); `DeltaTracker$Timer` has no public speed field, so
+    the Timer subsystem needs a mixin — deferred; `Inventory.getSelectedSlot()/
+    setSelectedSlot(int)` replaced `inventory.currentItem` (the temporary
+    selected-slot swap for the Exploit silent mode works because
+    `useItemOn`→`ensureHasSentCarriedItem` sends the SetCarriedItem packet
+    from the selected slot).
+  - **Reference audit findings** (checked against the 1.8.9 source, do not
+    silently "fix"): `RotationHandler.mouseSensMode` defaults to "Advanced"
+    but `framesPerTick` is 0 forever, so the GCD path degenerates to the
+    wrapped-delta rounded form — ported as the effective behavior;
+    `SmoothBackRotate` default "None" = instant back-rotation (matches the
+    NextGen restore); `Intave14TimeBlockPlaceCheck` never writes its
+    place-interval history so its deficit is always 0 — the port keeps that
+    effective behavior; `keepRotationsAfterModuleDisable` is rolled on
+    enable and never read — ported inert; the reference's
+    `findBlockPlacementData` fan uses HORIZONTAL rays (pitch target 0) from
+    the depth-offset origins below the feet, ±45° sweep, 1.5/0.5/2.5/3.5
+    depths — not straight-down rays.
+  - The NextGen `RandomizedRangeSettings`, `RangeSetting`, `SettingGroup`,
+    `ActionRateAccumulator`, `MathStatisticsUtil`, `TimeHelper`,
+    `TickCounter` were verified 1:1-compatible with the reference calls —
+    the Scaffold settings port is mechanical and complete (~140 settings,
+    19 groups, names/defaults/ranges identical).
+  - The MoveFix frame difference is documented: the NextGen
+    RotationController MoveFix (2,172-case verified) uses the real view yaw
+    as the input frame; the reference Scaffold additionally snapped the
+    frame to the strict yaw when near-cardinal. Not changed — touching the
+    verified controller internals is a separate, deliberate task.
+  - Local full `./gradlew build` green including remapJar with the three
+    new mixins (MinecraftMixin, PlayerMixin, extended LocalPlayerMixin).
+    No client run, no FCL device validation, no behavioral-parity claim.

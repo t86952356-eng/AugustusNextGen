@@ -5,7 +5,9 @@
   "compatibilityLevel": "JAVA_21",
   "client": [
     "LocalPlayerMixin",
-    "MouseHandlerMixin"
+    "MouseHandlerMixin",
+    "MinecraftMixin",
+    "PlayerMixin"
   ],
   "injectors": {
     "defaultRequire": 1

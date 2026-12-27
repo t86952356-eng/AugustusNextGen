@@ -8,6 +8,7 @@ import net.augustusnextgen.modules.ModuleManager;
 import net.augustusnextgen.modules.combat.BowAimbot;
 import net.augustusnextgen.modules.combat.KillAura;
 import net.augustusnextgen.modules.render.NewGUI;
+import net.augustusnextgen.modules.world.Scaffold;
 import net.augustusnextgen.utils.rotation.RotationController;
 
 /** Static managers shared by the client entrypoint and gameplay modules. */
@@ -24,6 +25,7 @@ public final class ClientManagers {
    public static void onWorldLoad() {
       resetModule(BowAimbot.class, BowAimbot::onWorldLoad);
       resetModule(KillAura.class, KillAura::onWorldLoad);
+      resetModule(Scaffold.class, Scaffold::onWorldLoad);
       try {
          rotationController.reset();
       } catch (Throwable t) {
@@ -40,6 +42,7 @@ public final class ClientManagers {
       registerModule(NewGUI::new, "Opens the Rise style NewGUI click menu (experimental port)");
       registerModule(BowAimbot::new, "Modern 1.21.11 bow aimbot test module");
       registerModule(KillAura::new, "Compact modern KillAura using shared target and rotation systems");
+      registerModule(Scaffold::new, "Ported 1.8.9 bridging Scaffold (rotation/placement/movement core)");
       AugustusNextGen.LOGGER.info("[ClientManagers] registered modules: {}", moduleManager.getModules().size());
    }
 

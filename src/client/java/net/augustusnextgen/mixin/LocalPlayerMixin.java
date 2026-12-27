@@ -31,12 +31,26 @@ public abstract class LocalPlayerMixin {
    private void augustusnextgen$applyMoveFix(Vec2 input, CallbackInfoReturnable<Vec2> cir) {
       LocalPlayer player = (LocalPlayer) (Object) this;
       Vec2 original = cir.getReturnValue();
+      if (original == null) {
+         return;
+      }
       Vec2 corrected = ClientManagers.rotationController.correctMoveInput(original);
+      // Scaffold input bridge: reference EventMoveInput overrides (forced
+      // sneak/jump, SneakSlowDown multiplier, hard movement stops).
+      corrected = net.augustusnextgen.utils.player.PlayerInputBridge.applyToImpulse(corrected, player);
       cir.setReturnValue(corrected);
+      if (player.input == null) {
+         return;
+      }
       // A zero vector can accompany ClientInput.makeJump(), whose forced
       // keyPresses are intentional vanilla auto-jump state. Do not erase that
       // state; nonzero vectors still get the corrected digital input packet.
-      if (original != null && original.lengthSquared() != 0.0F && player.input != null) {
+      Input bridgedKeys = net.augustusnextgen.utils.player.PlayerInputBridge.applyToKeyPresses(
+         player.input.keyPresses);
+      if (bridgedKeys != player.input.keyPresses) {
+         player.input.keyPresses = bridgedKeys;
+      }
+      if (corrected.lengthSquared() != 0.0F) {
          Input correctedKeys = ClientManagers.rotationController.correctKeyPresses(player.input.keyPresses, corrected);
          if (correctedKeys != player.input.keyPresses) {
             player.input.keyPresses = correctedKeys;
@@ -52,6 +66,19 @@ public abstract class LocalPlayerMixin {
          ClientManagers.rotationController.onMovementPacketSent();
       }
       return packet;
+   }
+
+   @Inject(method = "aiStep()V", at = @At("RETURN"))
+   private void augustusnextgen$applySprintBridge(CallbackInfo ci) {
+      LocalPlayer player = (LocalPlayer) (Object) this;
+      // After vanilla's own sprint decision (start/stop conditions), apply
+      // the reference EventSprint force/suppress so the sprint packets that
+      // sendPosition sends this tick follow the module's request.
+      if (net.augustusnextgen.utils.player.SprintBridge.forceSprint) {
+         player.setSprinting(true);
+      } else if (net.augustusnextgen.utils.player.SprintBridge.suppressSprint && player.isSprinting()) {
+         player.setSprinting(false);
+      }
    }
 
    @Inject(method = "tick()V", at = @At("RETURN"))

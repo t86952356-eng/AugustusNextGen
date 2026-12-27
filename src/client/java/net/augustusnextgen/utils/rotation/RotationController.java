@@ -19,6 +19,16 @@ import net.minecraft.world.phys.Vec3;
  * rotation where the legacy client did. A requested rotation is applied to the
  * local player before its vanilla movement packets are sent, then the owner is
  * notified so attacks/releases cannot overtake the rotation packet.
+ *
+ * Parity notes against the reference 1.8.9 RotationController (Augustus
+ * {@code utils/rotation/RotationController}):
+ * - the reference smooth-back rotation is driven by the RotationHandler
+ *   module whose shipped default {@code SmoothBackRotate} is "None" — an
+ *   instant return, which is what {@link #restoreRealRotation()} does here;
+ * - reference {@code holdTicks} keeps the last server rotation for N ticks
+ *   after the owner stops requesting it; ported via the {@code holdTicks}
+ * argument of {@link #requestRotation(Rotation, int, Module, MoveFixMode,
+ * boolean, int)}.
  */
 public final class RotationController {
    private static final int NO_PRIORITY = Integer.MAX_VALUE;
@@ -36,9 +46,12 @@ public final class RotationController {
    private int pendingPriority = NO_PRIORITY;
    private MoveFixMode pendingMoveFixMode = MoveFixMode.NONE;
    private boolean pendingPreventInstantReverse;
+   private int pendingHoldTicks;
    private Module activeOwner;
    private int activePriority = NO_PRIORITY;
    private Module rotationOwner;
+   private Module lastRotationOwner;
+   private int holdTicksRemaining;
    private boolean rotationOverridden;
    private MoveFixMode activeMoveFixMode = MoveFixMode.NONE;
    private boolean activePreventInstantReverse;
@@ -148,11 +161,23 @@ public final class RotationController {
    }
 
    public void requestRotation(Rotation rotation, int priority, Module owner) {
-      this.requestRotation(rotation, priority, owner, MoveFixMode.NONE, false);
+      this.requestRotation(rotation, priority, owner, MoveFixMode.NONE, false, 0);
    }
 
    public void requestRotation(Rotation rotation, int priority, Module owner,
       MoveFixMode moveFixMode, boolean preventInstantReverse) {
+      this.requestRotation(rotation, priority, owner, moveFixMode, preventInstantReverse, 0);
+   }
+
+   /**
+    * Reference {@code requestRotation(rotation, priority, module, holdTicks)}:
+    * {@code holdTicks} keeps the requested rotation alive for N ticks after
+    * the module stops re-requesting it (the reference decremented the counter
+    * in beginRotationTick and re-adopted the previous rotation in
+    * applyServerRotation).
+    */
+   public void requestRotation(Rotation rotation, int priority, Module owner,
+      MoveFixMode moveFixMode, boolean preventInstantReverse, int holdTicks) {
       if (rotation == null || owner == null || this.mc.player == null) {
          return;
       }
@@ -165,6 +190,7 @@ public final class RotationController {
          this.pendingPriority = priority;
          this.pendingMoveFixMode = moveFixMode == null ? MoveFixMode.NONE : moveFixMode;
          this.pendingPreventInstantReverse = preventInstantReverse;
+         this.pendingHoldTicks = Math.max(0, holdTicks);
       }
    }
 
@@ -205,6 +231,8 @@ public final class RotationController {
          this.rotationOverridden = true;
          this.activeMoveFixMode = this.pendingMoveFixMode;
          this.activePreventInstantReverse = this.pendingPreventInstantReverse;
+         this.lastRotationOwner = this.pendingOwner;
+         this.holdTicksRemaining = this.pendingHoldTicks;
 
          // Do not send a second rotation packet here. Vanilla's sendPosition
          // (or its passenger branch) emits the requested angles later in this
@@ -227,7 +255,18 @@ public final class RotationController {
          this.activePriority = NO_PRIORITY;
          this.activeMoveFixMode = MoveFixMode.NONE;
          this.activePreventInstantReverse = false;
-         if (this.rotationOverridden) {
+         if (this.rotationOverridden && this.holdTicksRemaining > 0 && this.lastRotationOwner != null) {
+            // Reference applyServerRotation hold: re-adopt the previous
+            // rotation for N ticks after the owner stopped requesting it.
+            this.holdTicksRemaining--;
+            this.lastTickRotation = new Rotation(this.previousRotation);
+            Rotation held = new Rotation(this.previousRotation);
+            this.currentRotation = held;
+            player.setYRot(held.yaw);
+            player.setXRot(held.pitch);
+         } else if (this.rotationOverridden) {
+            this.holdTicksRemaining = 0;
+            this.lastRotationOwner = null;
             this.restoreRealRotation();
          } else {
             Rotation actual = new Rotation(player.getYRot(), player.getXRot());
@@ -245,6 +284,7 @@ public final class RotationController {
       this.pendingPriority = NO_PRIORITY;
       this.pendingMoveFixMode = MoveFixMode.NONE;
       this.pendingPreventInstantReverse = false;
+      this.pendingHoldTicks = 0;
    }
 
    /**
@@ -375,6 +415,7 @@ public final class RotationController {
          this.pendingPriority = NO_PRIORITY;
          this.pendingMoveFixMode = MoveFixMode.NONE;
          this.pendingPreventInstantReverse = false;
+         this.pendingHoldTicks = 0;
       }
       boolean ownsRotation = this.rotationOwner == module || this.activeOwner == module;
       if (!ownsRotation) {
@@ -408,6 +449,8 @@ public final class RotationController {
       this.rotationOverridden = false;
       this.activeMoveFixMode = MoveFixMode.NONE;
       this.activePreventInstantReverse = false;
+      this.lastRotationOwner = null;
+      this.holdTicksRemaining = 0;
       this.yawDriftOffset = 0.0F;
       this.moveFixActive = false;
       this.previousForwardInput = 0.0F;

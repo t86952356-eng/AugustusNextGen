@@ -1,5 +1,90 @@
 # AugustusNextGen — Release Changelog
 
+## v0.3.0 — Scaffold: the Augustus bridging core ported to 1.21.11
+
+Phase 4 opened: the 1.8.9 `modules/world/Scaffold` (4,240 lines, ~140
+settings in 19 groups) was ported with its behavior chain onto the
+AugustusNextGen architecture, as the first full module port measured
+against the reference.
+
+**Rotation system (highest review priority)**:
+- Added `RotationUtil` — the reference angle math: `updateAngle`,
+  shortest-delta stepping, `getRotationsToPos`, `isNearCardinalYaw`,
+  accelerated yaw/pitch stepping, `stepYawWithGcd`, and the
+  mouse-sensitivity GCD grid (`applyGcdFix/applyYawGcd/applyPitchGcd`).
+  Verified against the decompiled 1.21.11 `MouseHandler.turnPlayer` +
+  `Entity.turn` (smallest step = `0.15 * (sens*0.6+0.2)^3 * 8`, the same
+  grid as 1.8.9). The reference's shipped default
+  (`mouseSensMode="Advanced"` with `framesPerTick` never written = 0)
+  degenerates to the wrapped-delta rounded form — that effective behavior
+  is what was ported.
+- `RotationController` gained the reference `holdTicks` (keep the last
+  server rotation for N ticks after the owner stops requesting it).
+  The instant real-rotation restore was verified to match the reference
+  default (`SmoothBackRotate="None"`); the smooth-back modes stay
+  unavailable until the RotationHandler module is ported.
+- Added `RayCastUtil` — reference block+entity raytrace from the eyes at
+  arbitrary angles (entity half intersects current bounding boxes; the
+  reference's predicted-position entity check is a documented difference).
+
+**Block placement**:
+- Added `BlockUtil` (isSolidBlock/isWalkableBlock/hasCollisionBox/
+  isValidScaffoldBlock with the 1.8.9 id blacklist translated to modern
+  registry families) and `PlayerUtil` (canPlaceBlockAt/canPlaceHeldItemAt
+  MouseOver/predictPlayerPosition bridge to the ported
+  EntityMovementPredictor).
+- Scaffold places through vanilla `MultiPlayerGameMode.useItemOn` (the
+  modern onPlayerRightClick) from its own raytraced target, with vanilla
+  clicks suppressed via the new `MinecraftMixin` (startUseItem/
+  startAttack) while the module is active — the modern equivalent of the
+  reference EventClick cancel + blockAllClicks.
+- `BridgeClickController` ported 1:1 (CPS/DCPS accumulators, one-click,
+  delay-click prediction, edge click pause); the EventClick plumbing
+  collapses into the placement condition (documented).
+
+**Movement / input**:
+- The 16 reference events collapse into three hooks (onTick pipeline,
+  onRotationApplied placement, and the input bridges) — documented in
+  the module header. Sneak forcing rides `player.input.keyPresses`
+  (drives the sneak packets, pose, edge protection and slowdown);
+  `PlayerInputBridge` carries the reference EventMoveInput semantics
+  (forced sneak/jump three-state, SneakSlowDown multiplier, movement
+  stops). SafeWalk/RemoveSneakStop force `Player.isStayingOnGroundSurface`
+  through `PlayerMixin` — the modern sneak edge-clip gate (verified in
+  decompiled `Player.maybeBackOffFromEdge`). Sprint modes ride a new
+  `aiStep` RETURN injection (force/suppress after vanilla's decision).
+- Tower modes (Intave1/Intave2/NCP/NCPFast/Verus/ConstantMotion/Jump/
+  Watchdog) ported to `setDeltaMovement`/`jumpFromGround`.
+- Moonwalk core (wideness/middle/min-ticks/direction-change delay),
+  strafe offsets, strict yaw, improve, flick modes, pitch search with
+  selection modes, recycle, extra block search, expand path, block
+  clutch states, and the full sneak interval system are ported.
+
+**Honest parity findings (documented in code)**:
+- The reference `Intave14TimeBlockPlaceCheck` never writes its history
+  state, so its placement deficit is always 0 on the shipped client —
+  the port reproduces that effective behavior instead of silently
+  "fixing" it.
+- `keepRotationsAfterModuleDisable` is inert in the reference (rolled on
+  enable, never read) — ported identically.
+
+**Deferred subsystems (settings present, mechanism deferred)**:
+- Timer/TimerDrop/TimerSpeed: needs a `DeltaTracker$Timer` mixin (no
+  public timer-speed equivalent in 1.21.11);
+- JumpSprint omni-directional jump boost: modern `jumpFromGround` boosts
+  only along the yaw axis; the reference's ±45/±180 boost directions
+  need a `LivingEntity.jumpFromGround` mixin;
+- HideSneakAnimation (eye-height override), ESP world render, the
+  BlockCount HUD, and the blur/shadow visuals settings.
+- FastBridge/TellyBridge/SameY jump state machines are partially ported
+  (state bookkeeping + input jumps); their full motion behaviors are the
+  next checkpoint.
+
+**Verification status**: local `./gradlew build` green (remapJar
+included). No FCL/in-game acceptance yet — cloud build + release follow;
+report actual bridging behavior (rotation smoothness, placement
+consistency, sneak/edge behavior) from the device.
+
 ## v0.2.9 — Movement prediction, rotation input, and persistence checkpoint
 
 - Added side-effect-free MoveFix movement prediction and shared player/mouse
