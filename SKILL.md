@@ -514,3 +514,16 @@ ST /actions/runs/<id>/rerun` fixed it. Always read
   - Local full `./gradlew build` green including remapJar with the three
     new mixins (MinecraftMixin, PlayerMixin, extended LocalPlayerMixin).
     No client run, no FCL device validation, no behavioral-parity claim.
+- **v0.3.0 pipeline verified (2026-12-27)**: commit `1b5a2414` → main push
+  run `52059030704` success; annotated tag `v0.3.0` → release run
+  `52059191554` success → Release **`499189753`** `AugustusNextGen v0.3.0`
+  with `AugustusNextGen-0.3.0.jar` (4,249,230 B),
+  `AugustusNextGen-source-v0.3.0.zip` (4,105,803 B) and `CHANGELOG.md`
+  (18,109 B). The CI jar was downloaded and verified: ZIP integrity OK,
+  `version=0.3.0`, the 4 mixins (`LocalPlayerMixin`, `MouseHandlerMixin`,
+  `MinecraftMixin`, `PlayerMixin`) present in the jar and listed in
+  `augustusnextgen.mixins.json`, `Scaffold.class` +
+  `RotationUtil`/`RayCastUtil`/`BlockUtil`/`PlayerUtil` all shipped.
+  No client run and no FCL Android acceptance — request the device report
+  (rotation smoothness, placement reliability, sneak/edge behavior,
+  moonwalk feel) before treating Phase 4 core as verified.
